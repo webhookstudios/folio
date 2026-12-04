@@ -76,8 +76,16 @@ pub fn show(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
     let t = Tokens::get(ui.ctx());
     egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
         egui::Frame::NONE.inner_margin(egui::Margin { left: 36, right: 36, top: 28, bottom: 28 }).show(ui, |ui| {
-            ui.label(egui::RichText::new("Folio").font(theme::display(32.0)));
-            ui.label(egui::RichText::new(tl!("Read, annotate, organize, sign, and protect PDFs.")).color(t.text_muted).font(theme::regular(14.0)));
+            ui.horizontal(|ui| {
+                widgets::folio_mark(ui, 44.0);
+                ui.add_space(6.0);
+                ui.vertical(|ui| {
+                    ui.label(egui::RichText::new("Folio").font(theme::display(32.0)));
+                    ui.label(
+                        egui::RichText::new(tl!("Read, annotate, organize, sign, and protect PDFs.")).color(t.text_muted).font(theme::regular(14.0)),
+                    );
+                });
+            });
             ui.add_space(16.0);
             ui.horizontal_wrapped(|ui| {
                 ui.spacing_mut().item_spacing = vec2(8.0, 8.0);
