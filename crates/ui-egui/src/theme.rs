@@ -676,6 +676,9 @@ pub fn apply_palette(ctx: &egui::Context, kind: ThemeKind, palette: &str) {
         s.spacing.button_padding = egui::vec2(10.0, 5.0);
         s.spacing.menu_margin = egui::Margin::same(6);
         s.spacing.scroll.bar_width = 10.0;
+        s.spacing.scroll.handle_min_length = 24.0;
+        s.spacing.scroll.bar_inner_margin = 4.0;
+        s.spacing.scroll.bar_outer_margin = 2.0;
         s.spacing.scroll.floating = true;
         s.spacing.scroll.floating_width = 4.0;
         s.spacing.scroll.foreground_color = true;

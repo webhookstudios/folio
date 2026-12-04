@@ -133,6 +133,8 @@ impl PdfCraftApp {
             fill_text_border_shape: pdfcraft_engine::BorderShape::Rectangle,
             fill_text_default: fill_sign::TextBorder::NONE,
             dialog: None,
+            setup_done: false,
+            help_state: Default::default(),
             updates: updates::Updates::default(),
             printer_source: None,
             options_source: None,
@@ -368,6 +370,15 @@ impl PdfCraftApp {
             printer_marks_draft: Default::default(),
             convert_colours_draft: Default::default(),
             hairlines_draft: Default::default(),
+        }
+    }
+
+    /// Shows the first-run Setup welcome sheet once for interactive launches where settings do
+    /// not yet record `setup_done = true`.
+    pub fn enable_first_run_setup(&mut self) {
+        if !self.setup_done && self.dialog.is_none() {
+            self.dialog = Some(Dialog::Setup);
+            self.setup_done = true;
         }
     }
 

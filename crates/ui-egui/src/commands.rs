@@ -236,6 +236,10 @@ impl PdfCraftApp {
                     self.open_url(l.url);
                 }
             }
+            "app.setup" => {
+                self.setup_done = true;
+                self.dialog = Some(Dialog::Setup);
+            }
             "app.preferences" => self.dialog = Some(Dialog::Preferences),
             "protect.remove_hidden" => self.open_remove_hidden(),
             "print.dialog" => self.open_print(),
@@ -261,6 +265,7 @@ impl PdfCraftApp {
             "create.images" => self.create_from_images_dialog(),
             "create.clipboard" => self.create_from_clipboard(),
             "optimize.reduce" => self.reduce_file_size(),
+            "help.guide" => self.dialog = Some(Dialog::Help),
             "help.shortcuts" => self.dialog = Some(Dialog::Shortcuts),
             "help.about" => self.dialog = Some(Dialog::About),
             "help.check_updates" => self.check_for_updates(),

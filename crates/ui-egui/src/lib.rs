@@ -443,6 +443,10 @@ pub struct PdfCraftApp {
     /// Current Properties Default last took from typed text (none at first).
     pub fill_text_default: fill_sign::TextBorder,
     pub dialog: Option<Dialog>,
+    /// Whether the first-run Setup welcome modal has already been shown.
+    pub setup_done: bool,
+    /// Search query and selected article in the built-in Help dialog.
+    pub(crate) help_state: sedge::help::HelpState,
     /// How to ask for the latest release (the desktop app sets it; see `updates`).
     pub(crate) updates: updates::Updates,
     /// Lists the Print dialog's printers in the background (the desktop app sets it; see

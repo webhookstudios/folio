@@ -878,12 +878,38 @@ fn rail_field(ui: &mut egui::Ui, t: &Tokens, edit: egui::TextEdit<'_>) -> egui::
     egui::Frame::NONE
         .fill(t.field)
         .stroke(Stroke::new(1.0, t.border))
-        .corner_radius(CornerRadius::same(5))
+        .corner_radius(CornerRadius::same(6))
         .show(ui, |ui| {
             ui.spacing_mut().interact_size.x = 0.0;
             ui.add_sized(RAIL_FIELD_SIZE, edit)
         })
         .inner
+}
+
+fn rail_item(panel: RightPanel, has: (bool, bool, bool, bool, bool)) -> RailItem<RightPanel> {
+    let (has_comments, has_outline, has_fields, has_layers, has_files, has_signatures) = (has.0, has.1, has.2, has.3, has.4, false);
+    let _ = has_signatures;
+    let make = |icon: &str, label: &str, marker: Option<&str>| {
+        let item = RailItem::new(panel, icons::source(icon), tl!(label)).marker(marker.is_some());
+        match marker {
+            Some(m) => item.marker_label(tl!(m)),
+            None => item,
+        }
+    };
+    let flag = |on: bool, text: &'static str| on.then_some(text);
+    match panel {
+        RightPanel::Comments => make("message-square-text", "Comments", flag(has_comments, "Has comments")),
+        RightPanel::Bookmarks => make("bookmark", "Bookmarks", flag(has_outline, "Has bookmarks")),
+        RightPanel::Pages => make("files", "Page thumbnails", None),
+        RightPanel::Fields => make("text-cursor-input", "Form fields", flag(has_fields, "Has form fields")),
+        RightPanel::Layers => make("layers", "Layers", flag(has_layers, "Has layers")),
+        RightPanel::Attachments => make("paperclip", "Attachments", flag(has_files, "Has attachments")),
+        RightPanel::Signatures => make("signature", "Signatures", None),
+        RightPanel::Tags => make("tag", "Tags", None),
+        RightPanel::Accessibility => make("accessibility", "Accessibility Checker", None),
+        RightPanel::Search => make("search", "Search", None),
+        RightPanel::Compare => make("git-compare", "Compare", None),
+    }
 }
 
 /// Draw the right tool rail with page navigation, history, zoom, rotation and page-display controls for the
@@ -894,7 +920,7 @@ pub fn right_rail(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
     let Some(doc) = app.session.get(id) else { return };
     let has_signatures = doc.is_signed();
     let has_check = app.a11y.report.as_ref().is_some_and(|(d, _)| *d == id);
-    let (has_comments, has_outline, has_fields, has_layers, has_files) = (
+    let flags = (
         !doc.info.annotations.is_empty(),
         !doc.info.outline.is_empty(),
         !doc.info.fields.is_empty(),
@@ -903,29 +929,23 @@ pub fn right_rail(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
     );
     let page_count = doc.info.pages.len();
     let labels: Vec<String> = doc.info.pages.iter().map(|p| p.label.clone()).collect();
-    let item = |panel: RightPanel, icon: &str, label: &str, marker: Option<&str>| {
-        let item = RailItem::new(panel, icons::source(icon), tl!(label)).marker(marker.is_some());
-        match marker {
-            Some(marker) => item.marker_label(tl!(marker)),
-            None => item,
+    let mut items = Vec::new();
+    for panel in app.side_panels.ordered_rail_panels() {
+        if app.side_panels.is_rail_hidden(panel) && app.right != Some(panel) {
+            continue;
         }
-    };
-    let has = |has: bool, label: &'static str| has.then_some(label);
-    let mut items = vec![
-        item(RightPanel::Comments, "message-square-text", "Comments", has(has_comments, "Has comments")),
-        item(RightPanel::Bookmarks, "bookmark", "Bookmarks", has(has_outline, "Has bookmarks")),
-        item(RightPanel::Pages, "files", "Page thumbnails", None),
-        item(RightPanel::Fields, "text-cursor-input", "Form fields", has(has_fields, "Has form fields")),
-        item(RightPanel::Layers, "layers", "Layers", has(has_layers, "Has layers")),
-        item(RightPanel::Attachments, "paperclip", "Attachments", has(has_files, "Has attachments")),
-        item(RightPanel::Signatures, "signature", "Signatures", has(has_signatures, "Signed")),
-    ];
-    if has_check {
-        items.push(item(RightPanel::Accessibility, "accessibility", "Accessibility Checker", None));
+        let mut entry = rail_item(panel, flags);
+        if panel == RightPanel::Signatures && has_signatures {
+            entry = entry.marker(true).marker_label(tl!("Signed"));
+        }
+        items.push(entry);
     }
-    items.push(item(RightPanel::Tags, "tag", "Tags", None));
+    if has_check {
+        items.push(rail_item(RightPanel::Accessibility, flags));
+    }
     let view = &mut app.views[index];
     let mut page_display = None;
+    let mut open_help = false;
     let rail = Rail::new(egui::Id::unique("rail"))
         .edge(app.side_panels.rail_edge())
         .width(49.0)
@@ -935,6 +955,9 @@ pub fn right_rail(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
             // window the buttons above scroll instead of running into it (#3282).
             ui.with_layout(Layout::bottom_up(Align::Center), |ui| {
                 ui.spacing_mut().item_spacing.y = 2.0;
+                if icons::button(ui, "circle-help", 32.0, false, tl!("Folio Help")).clicked() {
+                    open_help = true;
+                }
                 let right = app.side_panels.rail_on_right();
                 let dock_tip = if right { tl!("Dock navigation rail on Left") } else { tl!("Dock navigation rail on Right") };
                 if icons::button(ui, if right { "panel-left" } else { "panel-right" }, 32.0, false, dock_tip).clicked() {
@@ -1067,6 +1090,9 @@ pub fn right_rail(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
     }
     if let Some(id) = page_display {
         app.execute(id);
+    }
+    if open_help {
+        app.execute("help.guide");
     }
 }
 

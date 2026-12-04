@@ -8,7 +8,7 @@ use crate::canvas::{Fit, PageLayout, ViewDefaults};
 use crate::motion::AnimationEffects;
 use crate::scroll_speed::ScrollSpeed;
 use crate::side_panels::ToolsSide;
-use crate::theme::{self, ThemeKind, Tokens};
+use crate::theme::{self, Tokens};
 use crate::units::Unit;
 use crate::widgets::{self, icons};
 
@@ -148,7 +148,7 @@ pub fn preference_card<R>(
     ctx: &mut PrefSearchContext,
     content: impl FnOnce(&mut egui::Ui, &mut PrefSearchContext) -> R,
 ) -> R {
-    let card_fill = if t.kind == ThemeKind::Light { Color32::from_rgb(0xF7, 0xF8, 0xFA) } else { Color32::from_rgb(0x24, 0x24, 0x28) };
+    let card_fill = t.panel;
     egui::Frame::new()
         .fill(card_fill)
         .stroke(Stroke::new(1.0, t.border))
@@ -375,7 +375,7 @@ impl<'a> PrefSearchContext<'a> {
 }
 
 /// Whether the interface can draw a language picker's native name.
-fn picker_text_is_drawable(ui: &egui::Ui, text: &str) -> bool {
+pub(crate) fn picker_text_is_drawable(ui: &egui::Ui, text: &str) -> bool {
     #[cfg(target_arch = "wasm32")]
     {
         let _ = (ui, text);
@@ -491,7 +491,8 @@ pub(crate) fn preferences_header(ui: &mut egui::Ui, t: &Tokens) {
 }
 
 /// The body of the Preferences dialog with card layout and browser-style in-situ text scanning.
-pub(crate) fn preferences_body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens) {
+/// Returns `true` when the user clicked `Change defaults…` to open Setup.
+pub(crate) fn preferences_body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens) -> bool {
     let search_id = egui::Id::unique("pdfcraft_preferences_search_query");
     let query: String = ui.data(|d| d.get_temp(search_id)).unwrap_or_default();
     let matches_id = egui::Id::unique("pdfcraft_preferences_search_matches");
@@ -504,9 +505,7 @@ pub(crate) fn preferences_body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tok
 
     // Card 1: General & Interface
     let title1 = tl!("General & Interface");
-    preference_card(ui, t, title1, Some("settings"), &mut ctx, |ui, ctx| {
-        card_general(ui, app, t, ctx);
-    });
+    let open_setup = preference_card(ui, t, title1, Some("settings"), &mut ctx, |ui, ctx| card_general(ui, app, t, ctx));
     ui.add_space(12.0);
 
     // Card 2: Appearance & Theme
@@ -554,10 +553,11 @@ pub(crate) fn preferences_body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tok
         ui.data_mut(|d| d.insert_temp(matches_id, ctx.total_matches));
         ui.ctx().request_repaint();
     }
+    open_setup
 }
 
-/// Content for Card 1: General & Interface
-fn card_general(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens, ctx: &mut PrefSearchContext) {
+/// Content for Card 1: General & Interface. Returns `true` when `Change defaults…` is clicked.
+fn card_general(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens, ctx: &mut PrefSearchContext) -> bool {
     ui.horizontal(|ui| {
         let label = ctx.label_primary(ui, tl!("Interface language"), t);
         let (selected, picker) = {
@@ -637,6 +637,8 @@ fn card_general(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens, ctx: &mut 
         }
     });
     ui.add_space(6.0);
+    let open_setup = navigation_rail_customization(ui, app, t, ctx);
+    ui.add_space(6.0);
 
     ui.horizontal(|ui| {
         ctx.label_primary(ui, tl!("Animation effects"), t);
@@ -677,6 +679,62 @@ fn card_general(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens, ctx: &mut 
             "Show a basic title bar for the window buttons instead of the tab strip. GNOME doesn't draw title bars for apps, so this one doesn't follow its theme."
         ));
     }
+    open_setup
+}
+
+fn navigation_rail_customization(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens, ctx: &mut PrefSearchContext) -> bool {
+    let mut open_setup = false;
+    ui.horizontal(|ui| {
+        ctx.label_primary(ui, tl!("Navigation rail buttons"), t);
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            if widgets::pill_button(ui, tl!("Change defaults…"), false).clicked() {
+                open_setup = true;
+            }
+            if widgets::pill_button(ui, tl!("Reset"), false).clicked() {
+                app.side_panels.reset_rail_panels();
+            }
+        });
+    });
+    let ordered = app.side_panels.ordered_rail_panels();
+    let mut move_action: Option<(crate::RightPanel, isize)> = None;
+    let mut toggle_action: Option<(crate::RightPanel, bool)> = None;
+    egui::Frame::new()
+        .fill(t.field)
+        .stroke(Stroke::new(1.0, t.border))
+        .corner_radius(CornerRadius::same(t.radius))
+        .inner_margin(Margin::symmetric(8, 6))
+        .show(ui, |ui| {
+            let count = ordered.len();
+            for (idx, &panel) in ordered.iter().enumerate() {
+                let Some((_, _, raw_label)) = crate::side_panels::DEFAULT_RAIL_PANELS.iter().find(|(p, ..)| *p == panel) else {
+                    continue;
+                };
+                let shown = !app.side_panels.is_rail_hidden(panel);
+                let mut checked = shown;
+                ui.horizontal(|ui| {
+                    if ctx.checkbox(ui, &mut checked, tl!(raw_label), t).changed() {
+                        toggle_action = Some((panel, !checked));
+                    }
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        let down_tip = tl!("Move down");
+                        let up_tip = tl!("Move up");
+                        if ui.add_enabled_ui(idx + 1 < count, |ui| icons::button(ui, "chevron-down", 22.0, false, down_tip)).inner.clicked() {
+                            move_action = Some((panel, 1));
+                        }
+                        if ui.add_enabled_ui(idx > 0, |ui| icons::button(ui, "chevron-up", 22.0, false, up_tip)).inner.clicked() {
+                            move_action = Some((panel, -1));
+                        }
+                    });
+                });
+            }
+        });
+    if let Some((panel, hidden)) = toggle_action {
+        app.side_panels.set_rail_hidden(panel, hidden);
+    }
+    if let Some((panel, delta)) = move_action {
+        app.side_panels.move_rail_panel(panel, delta);
+    }
+    open_setup
 }
 
 /// Content for Card 2: Appearance & Theme

@@ -185,6 +185,10 @@ pub enum Dialog {
     DocumentJs,
     /// Preferences.
     Preferences,
+    /// First-run setup and Change defaults.
+    Setup,
+    /// Built-in searchable PDF Help window.
+    Help,
     /// Compare files: choose the older version.
     CompareFiles,
     /// Action Wizard.

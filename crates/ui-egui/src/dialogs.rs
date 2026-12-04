@@ -160,6 +160,8 @@ fn dialogs(app: &mut PdfCraftApp, ctx: &egui::Context) {
             Dialog::Print => 820.0,
             Dialog::FieldProps | Dialog::BulkFieldProps => 600.0,
             Dialog::Preferences => 610.0,
+            Dialog::Setup => 580.0,
+            Dialog::Help => 780.0,
             Dialog::About => 820.0,
             Dialog::PinTool => 540.0,
             _ => 520.0,
@@ -446,6 +448,16 @@ fn dialog_body(ui: &mut egui::Ui, app: &mut PdfCraftApp, dialog: Dialog, req: &m
             if !dialog_preferences(ui, app, req) {
                 return false;
             }
+        }
+        Dialog::Setup => {
+            req.close = crate::sedge::setup::show(app, ui);
+            return false;
+        }
+        Dialog::Help => {
+            let (close, next) = crate::sedge::help::show(app, ui);
+            req.close = close;
+            req.next = next;
+            return false;
         }
         Dialog::RecognizeText => {
             let (go, cancel) = crate::ocr_ui::body(ui, app, &t);
@@ -1485,7 +1497,11 @@ fn dialog_preferences(ui: &mut egui::Ui, app: &mut PdfCraftApp, req: &mut Pendin
     // (which only applies when the settings overflow it) opens the dialog at full size.
     // A scrollbar of its own: the floating one lies over the right edge of the theme
     // cards and other full-width rows (#3557).
-    preferences_scroll(ui, max, |ui| preferences::preferences_body(ui, app, &t));
+    let mut open_setup = false;
+    preferences_scroll(ui, max, |ui| open_setup = preferences::preferences_body(ui, app, &t));
+    if open_setup {
+        req.next = Some(Dialog::Setup);
+    }
     req.close = preferences::preferences_buttons(ui);
     false
 }

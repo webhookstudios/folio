@@ -11,7 +11,7 @@ use craft_ui::panes::{Edge, PaneContent, PaneHost, PaneLabels, PaneRequest, Pane
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use crate::{Mode, PdfCraftApp};
+use crate::{Mode, PdfCraftApp, RightPanel};
 
 /// Default width of the Tools pane.
 pub const TOOLS_WIDTH: f32 = 272.0;
@@ -61,9 +61,29 @@ pub enum ToolsSide {
     Right,
 }
 
+/// Default order of customizable buttons on the navigation rail (key, English label).
+pub const DEFAULT_RAIL_PANELS: &[(RightPanel, &str, &str)] = &[
+    (RightPanel::Comments, "comments", "Comments"),
+    (RightPanel::Bookmarks, "bookmarks", "Bookmarks"),
+    (RightPanel::Pages, "pages", "Page thumbnails"),
+    (RightPanel::Fields, "fields", "Form fields"),
+    (RightPanel::Layers, "layers", "Layers"),
+    (RightPanel::Attachments, "attachments", "Attachments"),
+    (RightPanel::Signatures, "signatures", "Signatures"),
+    (RightPanel::Tags, "tags", "Tags"),
+];
+
+pub fn rail_panel_key(panel: RightPanel) -> Option<&'static str> {
+    DEFAULT_RAIL_PANELS.iter().find(|(p, ..)| *p == panel).map(|(_, key, _)| *key)
+}
+
+pub fn rail_panel_by_key(key: &str) -> Option<RightPanel> {
+    DEFAULT_RAIL_PANELS.iter().find(|(_, k, _)| *k == key).map(|(p, ..)| *p)
+}
+
 /// The saved side panel layout. Which side panel is open stays in `PdfCraftApp::right` and the
 /// Tools pane's open state in `PdfCraftApp::left_open`.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct SidePanels {
     /// The one setting that places the Tools pane; [`SidePanels::tools_edge`] is its only reader
     /// in the layout.
@@ -71,11 +91,22 @@ pub struct SidePanels {
     pub rail_side: ToolsSide,
     pub tools_width: f32,
     pub side_width: f32,
+    /// User-chosen order of customizable rail buttons (`rail_order` in preferences; empty = default).
+    pub rail_order: Vec<RightPanel>,
+    /// Customizable rail buttons the user chose to hide (`rail_hidden` in preferences).
+    pub rail_hidden: Vec<RightPanel>,
 }
 
 impl Default for SidePanels {
     fn default() -> Self {
-        Self { tools_side: ToolsSide::Left, rail_side: ToolsSide::Right, tools_width: TOOLS_WIDTH, side_width: SIDE_WIDTH }
+        Self {
+            tools_side: ToolsSide::Left,
+            rail_side: ToolsSide::Right,
+            tools_width: TOOLS_WIDTH,
+            side_width: SIDE_WIDTH,
+            rail_order: Vec::new(),
+            rail_hidden: Vec::new(),
+        }
     }
 }
 
@@ -86,7 +117,7 @@ fn clamp_width(pane: Pane, width: f64) -> Option<f32> {
 }
 
 /// What [`restore`] read from the saved preferences.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Restored {
     pub panels: SidePanels,
     /// `None`: not saved; keep the default.
@@ -135,8 +166,58 @@ impl SidePanels {
         }
     }
 
+    /// Customizable rail buttons in display order, with any missing defaults appended and no duplicates.
+    pub fn ordered_rail_panels(&self) -> Vec<RightPanel> {
+        let mut out = Vec::with_capacity(DEFAULT_RAIL_PANELS.len());
+        for &p in &self.rail_order {
+            if rail_panel_key(p).is_some() && !out.contains(&p) {
+                out.push(p);
+            }
+        }
+        for &(p, _, _) in DEFAULT_RAIL_PANELS {
+            if !out.contains(&p) {
+                out.push(p);
+            }
+        }
+        out
+    }
+
+    pub fn is_rail_hidden(&self, panel: RightPanel) -> bool {
+        self.rail_hidden.contains(&panel)
+    }
+
+    pub fn set_rail_hidden(&mut self, panel: RightPanel, hidden: bool) {
+        if rail_panel_key(panel).is_none() {
+            return;
+        }
+        if hidden {
+            if !self.rail_hidden.contains(&panel) {
+                self.rail_hidden.push(panel);
+            }
+        } else {
+            self.rail_hidden.retain(|&p| p != panel);
+        }
+    }
+
+    pub fn move_rail_panel(&mut self, panel: RightPanel, delta: isize) {
+        let mut order = self.ordered_rail_panels();
+        let Some(pos) = order.iter().position(|&p| p == panel) else { return };
+        let Ok(target) = usize::try_from(pos as isize + delta) else { return };
+        if target < order.len() {
+            order.swap(pos, target);
+            self.rail_order = order;
+        }
+    }
+
+    pub fn reset_rail_panels(&mut self) {
+        self.rail_order.clear();
+        self.rail_hidden.clear();
+    }
+
     /// The saved value (`side_panels` in the preferences).
     pub fn to_json(&self, tools_open: bool) -> Value {
+        let order: Vec<&str> = self.rail_order.iter().filter_map(|&p| rail_panel_key(p)).collect();
+        let hidden: Vec<&str> = self.rail_hidden.iter().filter_map(|&p| rail_panel_key(p)).collect();
         json!({
             "version": VERSION,
             "tools_side": self.tools_side,
@@ -144,8 +225,23 @@ impl SidePanels {
             "tools_open": tools_open,
             "tools_width": self.tools_width,
             "side_width": self.side_width,
+            "rail_order": order,
+            "rail_hidden": hidden,
         })
     }
+}
+
+fn read_rail_panel_list(value: &Value) -> Vec<RightPanel> {
+    let Some(items) = value.as_array() else { return Vec::new() };
+    let mut out = Vec::new();
+    for item in items {
+        if let Some(panel) = item.as_str().and_then(rail_panel_by_key)
+            && !out.contains(&panel)
+        {
+            out.push(panel);
+        }
+    }
+    out
 }
 
 /// Reads the side panel layout from saved preferences: `side_panels`, else the old `docking`
@@ -170,6 +266,8 @@ pub fn restore(saved: &Value) -> Restored {
         if let Some(width) = value.get("side_width").and_then(Value::as_f64).and_then(|w| clamp_width(Pane::Side, w)) {
             panels.side_width = width;
         }
+        panels.rail_order = read_rail_panel_list(&value["rail_order"]);
+        panels.rail_hidden = read_rail_panel_list(&value["rail_hidden"]);
         return Restored { panels, tools_open: value.get("tools_open").and_then(Value::as_bool), side_closed: false };
     }
     let Some(mut restored) = saved.get("docking").and_then(migrate) else { return defaults };
@@ -434,7 +532,7 @@ pub fn show(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
     }
     let t = crate::theme::Tokens::get(ui.ctx());
     let labels = PaneLabels { resize: crate::i18n::t("Resize panels").to_owned(), ..PaneLabels::default() };
-    let panels = app.side_panels;
+    let panels = app.side_panels.clone();
     // Columns: both panes may share the right edge, Tools outermost, as `open` lists them.
     let host = egui::Id::unique("pdfcraft-side-panels");
     let output = PaneHost::new(host)
@@ -484,7 +582,10 @@ mod tests {
     #[test]
     fn docked_default_keeps_widths() {
         let restored = restore(&docked(300.0, 400.0));
-        assert_eq!(restored.panels, SidePanels { tools_side: ToolsSide::Left, rail_side: ToolsSide::Right, tools_width: 300.0, side_width: 400.0 });
+        assert_eq!(
+            restored.panels,
+            SidePanels { tools_side: ToolsSide::Left, rail_side: ToolsSide::Right, tools_width: 300.0, side_width: 400.0, ..SidePanels::default() }
+        );
         assert_eq!((restored.tools_open, restored.side_closed), (Some(true), false));
     }
 
@@ -514,7 +615,13 @@ mod tests {
         let restored = restore(&old);
         assert_eq!(
             restored.panels,
-            SidePanels { tools_side: ToolsSide::Left, rail_side: ToolsSide::Right, tools_width: TOOLS_WIDTH, side_width: 360.0 }
+            SidePanels {
+                tools_side: ToolsSide::Left,
+                rail_side: ToolsSide::Right,
+                tools_width: TOOLS_WIDTH,
+                side_width: 360.0,
+                ..SidePanels::default()
+            }
         );
         assert_eq!((restored.tools_open, restored.side_closed), (Some(true), false));
     }
@@ -540,7 +647,10 @@ mod tests {
             ]),
         );
         let restored = restore(&old);
-        assert_eq!(restored.panels, SidePanels { tools_side: ToolsSide::Right, rail_side: ToolsSide::Right, tools_width: 300.0, side_width: 380.0 });
+        assert_eq!(
+            restored.panels,
+            SidePanels { tools_side: ToolsSide::Right, rail_side: ToolsSide::Right, tools_width: 300.0, side_width: 380.0, ..SidePanels::default() }
+        );
         assert_eq!((restored.tools_open, restored.side_closed), (Some(false), true));
     }
 
@@ -561,7 +671,13 @@ mod tests {
         let restored = restore(&json!({"side_panels": {"version": 1, "tools_side": "up", "tools_width": 9000.0, "side_width": "x"}}));
         assert_eq!(
             restored.panels,
-            SidePanels { tools_side: ToolsSide::Left, rail_side: ToolsSide::Right, tools_width: 520.0, side_width: SIDE_WIDTH }
+            SidePanels {
+                tools_side: ToolsSide::Left,
+                rail_side: ToolsSide::Right,
+                tools_width: 520.0,
+                side_width: SIDE_WIDTH,
+                ..SidePanels::default()
+            }
         );
         // Deep trees are cut off rather than walked.
         let mut deep = tabs(&["tools"]);
@@ -573,9 +689,41 @@ mod tests {
 
     #[test]
     fn saved_value_round_trips() {
-        let panels = SidePanels { tools_side: ToolsSide::Right, rail_side: ToolsSide::Left, tools_width: 300.0, side_width: 410.0 };
+        let panels = SidePanels {
+            tools_side: ToolsSide::Right,
+            rail_side: ToolsSide::Left,
+            tools_width: 300.0,
+            side_width: 410.0,
+            rail_order: vec![RightPanel::Pages, RightPanel::Bookmarks],
+            rail_hidden: vec![RightPanel::Tags],
+        };
         let restored = restore(&json!({ "side_panels": panels.to_json(false) }));
         assert_eq!(restored, Restored { panels, tools_open: Some(false), side_closed: false });
+    }
+
+    #[test]
+    fn rail_customization_orders_hides_and_resets() {
+        let mut panels = SidePanels::default();
+        assert_eq!(panels.ordered_rail_panels().len(), DEFAULT_RAIL_PANELS.len());
+        assert_eq!(panels.ordered_rail_panels()[0], RightPanel::Comments);
+
+        panels.move_rail_panel(RightPanel::Bookmarks, -1);
+        assert_eq!(panels.ordered_rail_panels()[0], RightPanel::Bookmarks);
+        assert_eq!(panels.ordered_rail_panels()[1], RightPanel::Comments);
+
+        panels.set_rail_hidden(RightPanel::Tags, true);
+        panels.set_rail_hidden(RightPanel::Tags, true);
+        assert!(panels.is_rail_hidden(RightPanel::Tags));
+        assert_eq!(panels.rail_hidden.len(), 1);
+
+        panels.set_rail_hidden(RightPanel::Tags, false);
+        assert!(!panels.is_rail_hidden(RightPanel::Tags));
+
+        panels.set_rail_hidden(RightPanel::Layers, true);
+        panels.reset_rail_panels();
+        assert!(panels.rail_order.is_empty());
+        assert!(panels.rail_hidden.is_empty());
+        assert_eq!(panels.ordered_rail_panels()[0], RightPanel::Comments);
     }
 
     #[test]

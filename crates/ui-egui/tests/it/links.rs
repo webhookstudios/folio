@@ -60,7 +60,8 @@ fn help_commands_open_folio_repo() {
         let mut h = harness(|_| {});
         assert!(h.state_mut().execute(l.command), "{}", l.command);
         assert_eq!(h.state().last_opened_url.as_deref(), Some("https://github.com/webhookstudios/folio"));
-        assert_eq!(pdfcraft_engine::commands::command(l.command).unwrap().menu, Some("Help"));
+        let expected_menu = (l.command != "help.discord").then_some("Help");
+        assert_eq!(pdfcraft_engine::commands::command(l.command).unwrap().menu, expected_menu);
     }
 }
 
