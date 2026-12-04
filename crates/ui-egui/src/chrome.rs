@@ -899,6 +899,7 @@ fn rail_item(panel: RightPanel, has: (bool, bool, bool, bool, bool)) -> RailItem
     let flag = |on: bool, text: &'static str| on.then_some(text);
     match panel {
         RightPanel::Comments => make("message-square-text", "Comments", flag(has_comments, "Has comments")),
+        RightPanel::Assistant => make("sparkles", "Assistant", None),
         RightPanel::Bookmarks => make("bookmark", "Bookmarks", flag(has_outline, "Has bookmarks")),
         RightPanel::Pages => make("files", "Page thumbnails", None),
         RightPanel::Fields => make("text-cursor-input", "Form fields", flag(has_fields, "Has form fields")),

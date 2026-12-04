@@ -64,6 +64,7 @@ pub enum ToolsSide {
 /// Default order of customizable buttons on the navigation rail (key, English label).
 pub const DEFAULT_RAIL_PANELS: &[(RightPanel, &str, &str)] = &[
     (RightPanel::Comments, "comments", "Comments"),
+    (RightPanel::Assistant, "assistant", "Assistant"),
     (RightPanel::Bookmarks, "bookmarks", "Bookmarks"),
     (RightPanel::Pages, "pages", "Page thumbnails"),
     (RightPanel::Fields, "fields", "Form fields"),
@@ -707,8 +708,8 @@ mod tests {
         assert_eq!(panels.ordered_rail_panels().len(), DEFAULT_RAIL_PANELS.len());
         assert_eq!(panels.ordered_rail_panels()[0], RightPanel::Comments);
 
-        panels.move_rail_panel(RightPanel::Bookmarks, -1);
-        assert_eq!(panels.ordered_rail_panels()[0], RightPanel::Bookmarks);
+        panels.move_rail_panel(RightPanel::Assistant, -1);
+        assert_eq!(panels.ordered_rail_panels()[0], RightPanel::Assistant);
         assert_eq!(panels.ordered_rail_panels()[1], RightPanel::Comments);
 
         panels.set_rail_hidden(RightPanel::Tags, true);

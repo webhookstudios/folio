@@ -38,6 +38,7 @@ pub enum LeftPanel {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum RightPanel {
     Comments,
+    Assistant,
     Bookmarks,
     Pages,
     Fields,

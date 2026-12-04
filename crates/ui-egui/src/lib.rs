@@ -447,6 +447,17 @@ pub struct PdfCraftApp {
     pub setup_done: bool,
     /// Search query and selected article in the built-in Help dialog.
     pub(crate) help_state: sedge::help::HelpState,
+    /// Settings directory supplied by the native binary, used for local AI API key storage.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub settings_dir: Option<std::path::PathBuf>,
+    /// AI Assistant service provider id (`"claude"`, `"openai"`, `"gemini"`, `"kimi"`, `"other"`).
+    pub assistant_provider: String,
+    /// AI Assistant selected or custom model name.
+    pub assistant_model: String,
+    /// Custom base URL (up to `/v1`) when `assistant_provider == "other"`.
+    pub assistant_address: String,
+    /// Whether the Assistant applies proposed PDF edits without prompting each time.
+    pub assistant_auto: bool,
     /// How to ask for the latest release (the desktop app sets it; see `updates`).
     pub(crate) updates: updates::Updates,
     /// Lists the Print dialog's printers in the background (the desktop app sets it; see

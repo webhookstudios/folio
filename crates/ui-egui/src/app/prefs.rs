@@ -212,6 +212,10 @@ impl PdfCraftApp {
         // Each printer's paper, sizing and two-sided choice, the one printed to last first (#2001).
         v["print_printers"] = crate::print_ui::setups_to_json(&self.print_draft.setups);
         v["setup_done"] = serde_json::Value::Bool(self.setup_done);
+        v["assistant_provider"] = serde_json::json!(self.assistant_provider);
+        v["assistant_model"] = serde_json::json!(self.assistant_model);
+        v["assistant_address"] = serde_json::json!(self.assistant_address);
+        v["assistant_auto"] = serde_json::Value::Bool(self.assistant_auto);
         v.to_string()
     }
 
@@ -306,6 +310,18 @@ impl PdfCraftApp {
         }
         if let Some(done) = v["setup_done"].as_bool() {
             self.setup_done = done;
+        }
+        if let Some(provider) = v["assistant_provider"].as_str() {
+            self.assistant_provider = provider.to_owned();
+        }
+        if let Some(model) = v["assistant_model"].as_str() {
+            self.assistant_model = model.to_owned();
+        }
+        if let Some(address) = v["assistant_address"].as_str() {
+            self.assistant_address = address.to_owned();
+        }
+        if let Some(auto) = v["assistant_auto"].as_bool() {
+            self.assistant_auto = auto;
         }
         if let Ok(preference) = serde_json::from_value::<ThemePreference>(v["theme"].clone()) {
             self.set_theme_preference(preference);

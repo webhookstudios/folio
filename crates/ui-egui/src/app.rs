@@ -135,6 +135,12 @@ impl PdfCraftApp {
             dialog: None,
             setup_done: false,
             help_state: Default::default(),
+            #[cfg(not(target_arch = "wasm32"))]
+            settings_dir: None,
+            assistant_provider: "claude".to_owned(),
+            assistant_model: "claude-opus-5-5".to_owned(),
+            assistant_address: String::new(),
+            assistant_auto: false,
             updates: updates::Updates::default(),
             printer_source: None,
             options_source: None,
@@ -843,6 +849,7 @@ impl PdfCraftApp {
         }
         // Before any widget reads this frame's wheel input or draws.
         self.motion.begin_pass(&ctx, self.animation_effects);
+        sedge::assistant::tick(self, &ctx);
         // One-time 0.36 -> 0.37 panel persistence migration, before any panel stores or reads state.
         migrate_panel_state(ui);
         // Another tool lets go of a click whose picture is still being found, whether or not its

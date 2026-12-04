@@ -183,6 +183,7 @@ const ALL: [RightPanel; 11] = [
 fn open(p: RightPanel) -> (Harness<'static, PdfCraftApp>, &'static str) {
     let name = match p {
         RightPanel::Comments => "comments",
+        RightPanel::Assistant => "assistant",
         RightPanel::Bookmarks => "bookmarks",
         RightPanel::Pages => "pages",
         RightPanel::Fields => "fields",

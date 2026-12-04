@@ -68,6 +68,7 @@ impl PdfCraftApp {
             ("panel", _) => {
                 self.right = match value {
                     "comments" => Some(RightPanel::Comments),
+                    "assistant" => Some(RightPanel::Assistant),
                     "bookmarks" => Some(RightPanel::Bookmarks),
                     "pages" => Some(RightPanel::Pages),
                     "fields" => Some(RightPanel::Fields),
