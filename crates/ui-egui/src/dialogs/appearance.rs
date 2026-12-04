@@ -26,10 +26,10 @@ fn mode_command(preference: ThemePreference) -> &'static str {
     }
 }
 
-/// A miniature PdfCraft window in `kind`'s colours: title bar and tabs, the tool bar, the page
+/// A miniature Folio window in `kind` and `palette`'s colours: title bar and tabs, the tool bar, the page
 /// thumbnails, a page on the pasteboard and the right-hand panel.
-fn preview(ui: &mut egui::Ui, kind: ThemeKind, width: f32) {
-    let p = Tokens::for_kind(kind);
+fn preview(ui: &mut egui::Ui, kind: ThemeKind, palette: &str, width: f32) {
+    let p = Tokens::for_palette(kind, palette);
     let (rect, _) = ui.allocate_exact_size(vec2(width, 118.0), egui::Sense::hover());
     let painter = ui.painter_at(rect);
     painter.rect_filled(rect, 3.0, p.chrome);
@@ -83,7 +83,15 @@ fn preview(ui: &mut egui::Ui, kind: ThemeKind, width: f32) {
 
 /// One theme card: its title, Active when it is what shows now, and a preview of the chosen theme.
 /// Returns whether the card was clicked and the control's Response.
-fn card(ui: &mut egui::Ui, t: &Tokens, title: &str, active: bool, themes: &[(ThemeKind, &str)], query: &str) -> (bool, egui::Response) {
+fn card(
+    ui: &mut egui::Ui,
+    t: &Tokens,
+    title: &str,
+    active: bool,
+    themes: &[(ThemeKind, &str)],
+    palette: &str,
+    query: &str,
+) -> (bool, egui::Response) {
     let mut card_clicked = false;
     let frame_stroke = if active { Stroke::new(1.5, t.accent) } else { Stroke::new(1.0, t.border) };
     let scope_res = ui.scope_builder(egui::UiBuilder::new().id_salt(title).sense(egui::Sense::click()), |ui| {
@@ -108,7 +116,7 @@ fn card(ui: &mut egui::Ui, t: &Tokens, title: &str, active: bool, themes: &[(The
                 });
                 ui.add_space(4.0);
                 let shown = themes.first().map_or(ThemeKind::Light, |(kind, _)| *kind);
-                preview(ui, shown, ui.available_width());
+                preview(ui, shown, palette, ui.available_width());
             },
         );
     });
@@ -166,21 +174,62 @@ pub(crate) fn preferences_section_with_context(
 
     ui.columns(2, |cols| {
         let [light, dark] = cols else { return };
-        let (light_clicked, light_resp) = card(light, t, light_title, light_active, LIGHT_THEMES, ctx.query);
+        let (light_clicked, light_resp) = card(light, t, light_title, light_active, LIGHT_THEMES, &app.palette, ctx.query);
         if light_clicked {
             app.execute(mode_command(ThemePreference::Light));
         }
         ctx.scroll_if_first_match(&light_resp, light_matches);
 
-        let (dark_clicked, dark_resp) = card(dark, t, dark_title, !light_active, DARK_THEMES, ctx.query);
+        let (dark_clicked, dark_resp) = card(dark, t, dark_title, !light_active, DARK_THEMES, &app.palette, ctx.query);
         if dark_clicked {
             app.execute(mode_command(ThemePreference::Dark));
         }
         ctx.scroll_if_first_match(&dark_resp, dark_matches);
     });
+    ui.add_space(8.0);
+    palette_grid(ui, app, t, ctx);
     ui.add_space(4.0);
     // Acrobat's "Highlight existing fields": shared with the toggle in the form bar.
     ctx.checkbox(ui, &mut app.view_defaults.highlight_fields, tl!("Highlight fields"), t);
+}
+
+/// Grid of all 12 Sedge color palettes with accent swatches.
+fn palette_grid(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens, ctx: &mut crate::dialogs::preferences::PrefSearchContext) {
+    ctx.label(ui, tl!("Color palette"), theme::medium(12.5), t.text);
+    ui.add_space(4.0);
+    let dark = app.theme == ThemeKind::Dark;
+    let mut picked: Option<&'static str> = None;
+    ui.horizontal_wrapped(|ui| {
+        ui.spacing_mut().item_spacing = vec2(6.0, 6.0);
+        for (id, label, _) in theme::SEDGE_THEMES {
+            let active = app.palette == *id;
+            let swatch = theme::palette_swatch(id, dark);
+            let (rect, resp) = ui.allocate_exact_size(vec2(108.0, 30.0), egui::Sense::click());
+            resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::RadioButton, true, active, *label));
+            let press = theme::Press::track(ui, &resp);
+            let fill = if active { t.accent_soft } else { press.fill(t.card, t.hover, t.pressed) };
+            let stroke = if active { Stroke::new(1.5, t.accent) } else { Stroke::new(1.0, t.border) };
+            ui.painter().rect(rect, CornerRadius::same(8), fill, stroke, egui::StrokeKind::Inside);
+            let body = rect.translate(press.offset());
+            ui.painter().circle_filled(pos2(body.left() + 14.0, body.center().y), 6.0, swatch);
+            ui.painter().text(
+                pos2(body.left() + 26.0, body.center().y),
+                egui::Align2::LEFT_CENTER,
+                *label,
+                if active { theme::semibold(12.0) } else { theme::regular(12.0) },
+                t.text,
+            );
+            if resp.hovered() {
+                crate::sedge::theme_preview::show(ui.ctx(), id, label, dark, rect);
+            }
+            if theme::hand(resp).clicked() {
+                picked = Some(*id);
+            }
+        }
+    });
+    if let Some(id) = picked {
+        app.set_palette(id);
+    }
 }
 
 #[cfg(test)]

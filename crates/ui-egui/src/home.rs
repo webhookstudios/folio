@@ -16,7 +16,7 @@ pub(crate) fn card_lift(ui: &egui::Ui, t: &Tokens, rect: Rect, press: theme::Pre
     let lift = press.hover * (1.0 - press.down);
     if lift > 0.04 {
         let shadow = egui::Shadow { offset: [0, 3], blur: (14.0 * lift) as u8, spread: 0, color: t.page_shadow.gamma_multiply(0.85 * lift) };
-        ui.painter().add(shadow.as_shape(rect, CornerRadius::same(10)));
+        ui.painter().add(shadow.as_shape(rect, CornerRadius::same(12)));
     }
 }
 
@@ -28,7 +28,7 @@ fn tool_card(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens, g: &'static c
     let press = theme::Press::track(ui, &resp);
     card_lift(ui, t, rect, press);
     let fill = press.fill(t.card, t.hover, t.pressed);
-    ui.painter().rect(rect, CornerRadius::same(10), fill, Stroke::new(1.0, t.divider), egui::StrokeKind::Inside);
+    ui.painter().rect(rect, CornerRadius::same(12), fill, Stroke::new(1.0, t.divider), egui::StrokeKind::Inside);
     let body = rect.translate(press.offset());
     let color = egui::Color32::from_rgb(g.hue[0], g.hue[1], g.hue[2]);
     icons::paint(ui, Rect::from_min_size(body.min + vec2(14.0, 14.0), vec2(22.0, 22.0)), g.icon, 21.0, color);
@@ -71,46 +71,30 @@ fn tool_card(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens, g: &'static c
     }
 }
 
-/// Draw the Home page with the welcome text, community card and recent documents.
+/// Draw the Home page with the Sedge start header, primary PDF actions, tool cards and recent documents.
 pub fn show(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
     let t = Tokens::get(ui.ctx());
     egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
         egui::Frame::NONE.inner_margin(egui::Margin { left: 36, right: 36, top: 28, bottom: 28 }).show(ui, |ui| {
-            ui.label(egui::RichText::new(tl!("Welcome to PdfCraft")).font(theme::semibold(24.0)));
-            ui.label(
-                egui::RichText::new(tl!("An open-source PDF workbench — local, private, and scriptable."))
-                    .color(t.text_muted)
-                    .font(theme::regular(14.0)),
-            );
-            ui.add_space(14.0);
-            if !app.community_card_closed {
-                egui::Frame::NONE
-                    .fill(t.card)
-                    .stroke(Stroke::new(1.0, t.border))
-                    .corner_radius(CornerRadius::same(12))
-                    .inner_margin(egui::Margin::same(14))
-                    .show(ui, |ui| {
-                        ui.set_width(ui.available_width());
-                        ui.horizontal(|ui| {
-                            widgets::artcraft_mark(ui, 28.0);
-                            ui.vertical(|ui| {
-                                ui.label(egui::RichText::new(tl!("Join the ArtCraft community")).font(theme::semibold(15.0)));
-                                ui.label(egui::RichText::new(tl!("Get help, share feedback and follow development on Discord.")).color(t.text_muted));
-                            });
-                            // Closed for this run only: the card is back on the next launch.
-                            ui.with_layout(egui::Layout::right_to_left(egui::Align::Min), |ui| {
-                                if icons::button(ui, "x", 24.0, false, tl!("Close")).clicked() {
-                                    app.community_card_closed = true;
-                                }
-                            });
-                        });
-                        ui.add_space(8.0);
-                        if let Some(cmd) = widgets::community_links(ui) {
-                            app.execute(cmd);
-                        }
-                    });
-                ui.add_space(22.0);
-            }
+            ui.label(egui::RichText::new("Folio").font(theme::display(32.0)));
+            ui.label(egui::RichText::new(tl!("Read, annotate, organize, sign, and protect PDFs.")).color(t.text_muted).font(theme::regular(14.0)));
+            ui.add_space(16.0);
+            ui.horizontal_wrapped(|ui| {
+                ui.spacing_mut().item_spacing = vec2(8.0, 8.0);
+                if widgets::icon_pill(ui, "folder-open", tl!("Open PDF…"), true).clicked() {
+                    app.open_dialog();
+                }
+                if widgets::icon_pill(ui, "file-plus", tl!("Create PDF"), false).clicked() {
+                    app.select_tool("create");
+                }
+                if widgets::icon_pill(ui, "files", tl!("Combine files"), false).clicked() {
+                    app.open_combine_tab();
+                }
+                if widgets::icon_pill(ui, "settings", tl!("Preferences…"), false).clicked() {
+                    app.execute("app.preferences");
+                }
+            });
+            ui.add_space(22.0);
 
             egui::Frame::NONE
                 .fill(t.card)

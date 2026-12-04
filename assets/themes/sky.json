@@ -1,0 +1,58 @@
+{
+ "contrast_intent": "standard",
+ "dark": {
+  "accent.solid": "#265892",
+  "accent.text": "#659ad7",
+  "line.border": "#343b44",
+  "line.control_edge": "#8b97a7",
+  "line.divider": "#343b44",
+  "surface.background": "#1b2027",
+  "surface.canvas": "#101317",
+  "surface.chrome": "#1f252d",
+  "surface.panel": "#1b2027",
+  "surface.sunken": "#242a33",
+  "text.muted": "#8b97a7",
+  "text.normal": "#e2e5e9",
+  "text.on_accent": "#ffffff"
+ },
+ "id": "webhookstudios.sky",
+ "light": {
+  "accent.solid": "#2f6db5",
+  "accent.text": "#245a98",
+  "line.border": "#cbd7e4",
+  "line.control_edge": "#55657a",
+  "line.divider": "#cbd7e4",
+  "surface.background": "#f7fafd",
+  "surface.canvas": "#d6dbdf",
+  "surface.chrome": "#e2eaf3",
+  "surface.panel": "#f7fafd",
+  "surface.sunken": "#fbfdff",
+  "text.muted": "#55657a",
+  "text.normal": "#1b2633",
+  "text.on_accent": "#ffffff"
+ },
+ "name": "Sky",
+ "schema": "craft-design-theme",
+ "schema_version": 1,
+ "seeds": {
+  "accent": "#2f6db5",
+  "neutral": "#55657a",
+  "status": {
+   "bad": "#b4412f",
+   "good": "#2e7d4f",
+   "info": "#2f6db5",
+   "warn": "#c99a2e"
+  }
+ },
+ "shape": {
+  "radius": {
+   "button": 8,
+   "control": 8,
+   "panel": 12,
+   "surface": 12,
+   "window": 12
+  }
+ },
+ "variants": "both",
+ "version": 1
+}

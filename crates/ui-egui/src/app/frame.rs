@@ -29,7 +29,7 @@ impl PdfCraftApp {
         let kind = self.theme_preference.resolve(system, ThemeKind::Light);
         if kind != self.theme {
             self.theme = kind;
-            theme::apply(ctx, kind);
+            theme::apply_palette(ctx, kind, &self.palette);
         }
     }
 }

@@ -1,0 +1,58 @@
+{
+ "contrast_intent": "standard",
+ "dark": {
+  "accent.solid": "#287f74",
+  "accent.text": "#74c7ba",
+  "line.border": "#33413a",
+  "line.control_edge": "#9aaba2",
+  "line.divider": "#33413a",
+  "surface.background": "#1d2621",
+  "surface.canvas": "#101512",
+  "surface.chrome": "#212b26",
+  "surface.panel": "#1d2621",
+  "surface.sunken": "#26312b",
+  "text.muted": "#9aaba2",
+  "text.normal": "#e4ebe6",
+  "text.on_accent": "#ffffff"
+ },
+ "id": "webhookstudios.sedge",
+ "light": {
+  "accent.solid": "#247268",
+  "accent.text": "#1d665d",
+  "line.border": "#c9d4cc",
+  "line.control_edge": "#52615a",
+  "line.divider": "#c9d4cc",
+  "surface.background": "#f8f9f5",
+  "surface.canvas": "#d6dad4",
+  "surface.chrome": "#e5eae2",
+  "surface.panel": "#f8f9f5",
+  "surface.sunken": "#fbfcf9",
+  "text.muted": "#52615a",
+  "text.normal": "#1e2b26",
+  "text.on_accent": "#ffffff"
+ },
+ "name": "Sedge",
+ "schema": "craft-design-theme",
+ "schema_version": 1,
+ "seeds": {
+  "accent": "#247268",
+  "neutral": "#52615a",
+  "status": {
+   "bad": "#b4412f",
+   "good": "#2e7d4f",
+   "info": "#247268",
+   "warn": "#c99a2e"
+  }
+ },
+ "shape": {
+  "radius": {
+   "button": 8,
+   "control": 8,
+   "panel": 12,
+   "surface": 12,
+   "window": 12
+  }
+ },
+ "variants": "both",
+ "version": 1
+}

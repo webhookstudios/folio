@@ -41,11 +41,12 @@ const HINTING_CORPUS: [&str; 4] = ["Il1MWmw", "Hamburgefonts", "0123456789 .,;:!
 const HINTING_SIZES: [f32; 6] = [10.0, 11.0, 12.0, 13.0, 14.0, 16.0];
 const HINTING_PPPS: [f32; 4] = [1.0, 1.25, 1.5, 2.0];
 
-fn primary_families() -> [(FontFamily, &'static str); 4] {
+fn primary_families() -> [(FontFamily, &'static str); 5] {
     [
-        (FontFamily::Proportional, "Inter"),
-        (FontFamily::Name("medium".into()), "Inter-Medium"),
-        (FontFamily::Name("semibold".into()), "Inter-SemiBold"),
+        (FontFamily::Proportional, "PublicSans"),
+        (FontFamily::Name("medium".into()), "PublicSans-Medium"),
+        (FontFamily::Name("semibold".into()), "PublicSans-SemiBold"),
+        (FontFamily::Name("display".into()), "YoungSerif"),
         (FontFamily::Monospace, "JetBrainsMono"),
     ]
 }
@@ -205,7 +206,9 @@ fn windows_hinting_changes_only_the_jetbrains_symmetric_rendering_field() {
         assert_eq!(primary_font_tweak(FontPolicyPlatform::Other, name), baseline_data.tweak, "non-Windows policy for {family:?}");
     }
     for (name, data) in &baseline.font_data {
-        if !["Inter", "Inter-Medium", "Inter-SemiBold", "JetBrainsMono"].contains(&name.as_str()) {
+        if !["PublicSans", "PublicSans-Medium", "PublicSans-SemiBold", "YoungSerif", "Inter", "Inter-Medium", "Inter-SemiBold", "JetBrainsMono"]
+            .contains(&name.as_str())
+        {
             assert_eq!(windows.font_data[name].tweak, data.tweak, "Windows fallback {name}");
         }
     }
@@ -291,13 +294,27 @@ fn press_darkens_then_sinks() {
 #[test]
 fn text_is_readable_on_every_surface() {
     // #76: the faintest text (hints, zoom level, captions) was 3.3:1 in the light theme.
-    for kind in [ThemeKind::Light, ThemeKind::Dark] {
-        let t = Tokens::for_kind(kind);
-        for (name, fg) in [("text", t.text), ("text_muted", t.text_muted), ("text_faint", t.text_faint)] {
-            for bg in [t.chrome, t.panel, t.card, t.pasteboard] {
-                let r = contrast(fg, bg);
-                assert!(r >= 4.5, "{kind:?} {name} on {bg:?}: {r:.2}:1, WCAG AA needs 4.5:1");
+    for (id, _, _) in SEDGE_THEMES {
+        for kind in [ThemeKind::Light, ThemeKind::Dark] {
+            let t = Tokens::for_palette(kind, id);
+            for (name, fg) in [("text", t.text), ("text_muted", t.text_muted), ("text_faint", t.text_faint)] {
+                for bg in [t.chrome, t.panel, t.card, t.pasteboard] {
+                    let r = contrast(fg, bg);
+                    assert!(r >= 4.5, "{id} {kind:?} {name} on {bg:?}: {r:.2}:1, WCAG AA needs 4.5:1");
+                }
             }
+            assert!(contrast(t.accent_text, t.panel) >= 3.0, "{id} {kind:?} accent_text on panel");
+            assert_ne!(t.field, t.panel, "{id} {kind:?} field must differ from panel");
+            assert_ne!(t.field, t.card, "{id} {kind:?} field must differ from card");
         }
+    }
+}
+
+#[test]
+fn every_embedded_sedge_palette_parses() {
+    assert_eq!(PARSED_PALETTES.len(), SEDGE_THEMES.len());
+    for (id, _, _) in SEDGE_THEMES {
+        assert!(palette_mode_colors(id, false).is_some(), "{id} light");
+        assert!(palette_mode_colors(id, true).is_some(), "{id} dark");
     }
 }

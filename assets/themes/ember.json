@@ -1,0 +1,58 @@
+{
+ "contrast_intent": "standard",
+ "dark": {
+  "accent.solid": "#c8602a",
+  "accent.text": "#f0a072",
+  "line.border": "#3d3129",
+  "line.control_edge": "#b3a294",
+  "line.divider": "#3d3129",
+  "surface.background": "#211a16",
+  "surface.canvas": "#120f0d",
+  "surface.chrome": "#261e19",
+  "surface.panel": "#211a16",
+  "surface.sunken": "#2c231d",
+  "text.muted": "#b3a294",
+  "text.normal": "#f1e6dc",
+  "text.on_accent": "#ffffff"
+ },
+ "id": "webhookstudios.ember",
+ "light": {
+  "accent.solid": "#a95123",
+  "accent.text": "#8f451e",
+  "line.border": "#d7d1cc",
+  "line.control_edge": "#746558",
+  "line.divider": "#d7d1cc",
+  "surface.background": "#f8f7f6",
+  "surface.canvas": "#dcd8d6",
+  "surface.chrome": "#ebe8e5",
+  "surface.panel": "#f8f7f6",
+  "surface.sunken": "#fcfbfb",
+  "text.muted": "#746558",
+  "text.normal": "#2a231e",
+  "text.on_accent": "#ffffff"
+ },
+ "name": "Ember",
+ "schema": "craft-design-theme",
+ "schema_version": 1,
+ "seeds": {
+  "accent": "#c8602a",
+  "neutral": "#b3a294",
+  "status": {
+   "bad": "#b4412f",
+   "good": "#2e7d4f",
+   "info": "#c8602a",
+   "warn": "#c99a2e"
+  }
+ },
+ "shape": {
+  "radius": {
+   "button": 8,
+   "control": 8,
+   "panel": 12,
+   "surface": 12,
+   "window": 12
+  }
+ },
+ "variants": "both",
+ "version": 1
+}

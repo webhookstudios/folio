@@ -1,10 +1,127 @@
-//! Design tokens and egui style (plan/acrobat/02-ui-ux.md §1: neutral chrome, white panels,
-//! one blue accent; Dark Gray keeps pages white). Every custom widget reads `Tokens::get`.
+//! Design tokens and egui style (Sedge design kit: 12 palettes in light and dark modes,
+//! Public Sans UI type, Young Serif display headings, 8/12 px radii). Every custom widget reads `Tokens::get`.
 
-use std::sync::Arc;
+use std::collections::HashMap;
+use std::sync::{Arc, LazyLock};
 
 use egui::epaint::text::{FallbackAlign, FontTweak, HintingTarget, SmoothHinting};
 use egui::{Color32, CornerRadius, FontData, FontDefinitions, FontFamily, FontId, Rect, Response, Stroke, Vec2, Visuals};
+
+/// The 12 Sedge family palettes: `(id, label, embedded JSON)`. Ids are persisted in settings.
+pub const SEDGE_THEMES: &[(&str, &str, &[u8])] = &[
+    ("sedge", "Sedge", include_bytes!("../../../assets/themes/sedge.json")),
+    ("birch", "Birch", include_bytes!("../../../assets/themes/birch.json")),
+    ("blossom", "Blossom", include_bytes!("../../../assets/themes/blossom.json")),
+    ("driftwood", "Driftwood", include_bytes!("../../../assets/themes/driftwood.json")),
+    ("dusk", "Dusk", include_bytes!("../../../assets/themes/dusk.json")),
+    ("ember", "Ember", include_bytes!("../../../assets/themes/ember.json")),
+    ("lantern", "Lantern", include_bytes!("../../../assets/themes/lantern.json")),
+    ("meadow", "Meadow", include_bytes!("../../../assets/themes/meadow.json")),
+    ("midnight", "Midnight", include_bytes!("../../../assets/themes/midnight.json")),
+    ("moss", "Moss", include_bytes!("../../../assets/themes/moss.json")),
+    ("sky", "Sky", include_bytes!("../../../assets/themes/sky.json")),
+    ("slate", "Slate", include_bytes!("../../../assets/themes/slate.json")),
+];
+
+#[derive(Clone, Debug, Default)]
+pub(crate) struct SedgeModeColors {
+    pub chrome: Option<Color32>,
+    pub panel: Option<Color32>,
+    pub background: Option<Color32>,
+    pub canvas: Option<Color32>,
+    pub sunken: Option<Color32>,
+    pub border: Option<Color32>,
+    pub divider: Option<Color32>,
+    pub text: Option<Color32>,
+    pub text_muted: Option<Color32>,
+    pub accent: Option<Color32>,
+    pub accent_text: Option<Color32>,
+}
+
+#[derive(Clone, Debug, Default)]
+struct ParsedPalette {
+    light: SedgeModeColors,
+    dark: SedgeModeColors,
+    radius: u8,
+}
+
+fn parse_hex_color(s: &str) -> Option<Color32> {
+    let s = s.trim().trim_start_matches('#');
+    let byte = |i: usize| u8::from_str_radix(s.get(i..i + 2)?, 16).ok();
+    Some(Color32::from_rgb(byte(0)?, byte(2)?, byte(4)?))
+}
+
+fn parse_mode_colors(obj: &serde_json::Map<String, serde_json::Value>) -> SedgeModeColors {
+    let c = |key: &str| obj.get(key).and_then(serde_json::Value::as_str).and_then(parse_hex_color);
+    SedgeModeColors {
+        chrome: c("surface.chrome"),
+        panel: c("surface.panel"),
+        background: c("surface.background"),
+        canvas: c("surface.canvas"),
+        sunken: c("surface.sunken"),
+        border: c("line.border"),
+        divider: c("line.divider"),
+        text: c("text.normal"),
+        text_muted: c("text.muted"),
+        accent: c("accent.solid"),
+        accent_text: c("accent.text"),
+    }
+}
+
+fn parse_palette_bytes(bytes: &[u8]) -> Option<ParsedPalette> {
+    let v: serde_json::Value = serde_json::from_slice(bytes).ok()?;
+    let light = v.get("light").and_then(serde_json::Value::as_object).map(parse_mode_colors).unwrap_or_default();
+    let dark = v.get("dark").and_then(serde_json::Value::as_object).map(parse_mode_colors).unwrap_or_default();
+    let radius = v
+        .get("shape")
+        .and_then(|s| s.get("radius"))
+        .and_then(|r| r.get("button"))
+        .and_then(serde_json::Value::as_u64)
+        .and_then(|n| u8::try_from(n).ok())
+        .unwrap_or(8);
+    Some(ParsedPalette { light, dark, radius })
+}
+
+static PARSED_PALETTES: LazyLock<HashMap<&'static str, ParsedPalette>> =
+    LazyLock::new(|| SEDGE_THEMES.iter().filter_map(|(id, _, bytes)| Some((*id, parse_palette_bytes(bytes)?))).collect());
+
+static ENV_PALETTE_OVERRIDE: LazyLock<Option<ParsedPalette>> = LazyLock::new(|| {
+    let path = std::env::var_os("SEDGE_THEME_FILE")?;
+    let bytes = std::fs::read(path).ok()?;
+    parse_palette_bytes(&bytes)
+});
+
+/// Returns the parsed colors for `palette` in light or dark mode (or `sedge` on unknown id).
+pub(crate) fn palette_mode_colors(palette: &str, dark: bool) -> Option<&'static SedgeModeColors> {
+    let parsed = ENV_PALETTE_OVERRIDE.as_ref().or_else(|| PARSED_PALETTES.get(palette).or_else(|| PARSED_PALETTES.get("sedge")))?;
+    Some(if dark { &parsed.dark } else { &parsed.light })
+}
+
+/// Returns the accent color swatch for `palette` in the requested mode.
+pub fn palette_swatch(palette: &str, dark: bool) -> Color32 {
+    palette_mode_colors(palette, dark)
+        .and_then(|m| m.accent)
+        .unwrap_or_else(|| Tokens::fallback(if dark { ThemeKind::Dark } else { ThemeKind::Light }).accent)
+}
+
+/// Returns the human-readable label for a Sedge palette id.
+pub fn palette_label(palette: &str) -> &'static str {
+    SEDGE_THEMES.iter().find(|(id, ..)| *id == palette).map_or("Sedge", |(_, label, _)| *label)
+}
+
+/// Ensures `fg` achieves at least `min_ratio` contrast on every surface in `bgs` by stepping towards `target`.
+fn ensure_aa_contrast(fg: Color32, target: Color32, bgs: &[Color32], min_ratio: f32) -> Color32 {
+    if bgs.iter().all(|bg| contrast(fg, *bg) >= min_ratio) {
+        return fg;
+    }
+    for step in 1..=20 {
+        let candidate = fg.lerp_to_gamma(target, step as f32 / 20.0);
+        if bgs.iter().all(|bg| contrast(candidate, *bg) >= min_ratio) {
+            return candidate;
+        }
+    }
+    target
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
 pub enum ThemeKind {
@@ -69,56 +186,113 @@ pub struct Tokens {
 }
 
 impl Tokens {
-    pub fn for_kind(kind: ThemeKind) -> Self {
+    fn fallback(kind: ThemeKind) -> Self {
         match kind {
             ThemeKind::Light => Self {
                 kind,
-                titlebar: Color32::from_rgb(0xE9, 0xE9, 0xEB),
-                chrome: Color32::from_rgb(0xFF, 0xFF, 0xFF),
-                panel: Color32::from_rgb(0xFF, 0xFF, 0xFF),
-                pasteboard: Color32::from_rgb(0xF1, 0xF1, 0xF3),
-                card: Color32::from_rgb(0xFF, 0xFF, 0xFF),
-                border: Color32::from_rgb(0xDA, 0xDA, 0xDE),
-                divider: Color32::from_rgb(0xE8, 0xE8, 0xEB),
-                text: Color32::from_rgb(0x22, 0x22, 0x26),
-                text_muted: Color32::from_rgb(0x5E, 0x5E, 0x66),
-                text_faint: Color32::from_rgb(0x6B, 0x6B, 0x73),
-                icon: Color32::from_rgb(0x44, 0x44, 0x4B),
-                hover: Color32::from_rgb(0xF0, 0xF0, 0xF3),
-                pressed: Color32::from_rgb(0xE4, 0xE4, 0xE9),
-                selected: Color32::from_rgb(0xE6, 0xEE, 0xFD),
-                accent: Color32::from_rgb(0x1B, 0x63, 0xE0),
-                accent_text: Color32::from_rgb(0x17, 0x55, 0xC4),
-                accent_soft: Color32::from_rgb(0xE3, 0xEC, 0xFD),
-                field: Color32::from_rgb(0xFF, 0xFF, 0xFF),
-                badge_new: Color32::from_rgb(0x1B, 0x63, 0xE0),
+                titlebar: Color32::from_rgb(0xE5, 0xEA, 0xE2),
+                chrome: Color32::from_rgb(0xE5, 0xEA, 0xE2),
+                panel: Color32::from_rgb(0xF8, 0xF9, 0xF5),
+                pasteboard: Color32::from_rgb(0xD6, 0xDA, 0xD4),
+                card: Color32::from_rgb(0xFB, 0xFC, 0xF9),
+                border: Color32::from_rgb(0xC9, 0xD4, 0xCC),
+                divider: Color32::from_rgb(0xC9, 0xD4, 0xCC),
+                text: Color32::from_rgb(0x1E, 0x2B, 0x26),
+                text_muted: Color32::from_rgb(0x52, 0x61, 0x5A),
+                text_faint: Color32::from_rgb(0x52, 0x61, 0x5A),
+                icon: Color32::from_rgb(0x2B, 0x3A, 0x34),
+                hover: Color32::from_rgb(0xE9, 0xEE, 0xE7),
+                pressed: Color32::from_rgb(0xDC, 0xE4, 0xDA),
+                selected: Color32::from_rgb(0xCE, 0xDF, 0xDA),
+                accent: Color32::from_rgb(0x24, 0x72, 0x68),
+                accent_text: Color32::from_rgb(0x1D, 0x66, 0x5D),
+                accent_soft: Color32::from_rgb(0xDB, 0xE9, 0xE5),
+                field: Color32::from_rgb(0xF2, 0xF5, 0xEF),
+                badge_new: Color32::from_rgb(0x24, 0x72, 0x68),
                 page_shadow: Color32::from_black_alpha(34),
-                radius: 6,
+                radius: 8,
             },
             ThemeKind::Dark => Self {
                 kind,
-                titlebar: Color32::from_rgb(0x1B, 0x1B, 0x1E),
-                chrome: Color32::from_rgb(0x26, 0x26, 0x2A),
-                panel: Color32::from_rgb(0x26, 0x26, 0x2A),
-                pasteboard: Color32::from_rgb(0x19, 0x19, 0x1C),
-                card: Color32::from_rgb(0x2E, 0x2E, 0x33),
-                border: Color32::from_rgb(0x3C, 0x3C, 0x43),
-                divider: Color32::from_rgb(0x33, 0x33, 0x39),
-                text: Color32::from_rgb(0xEC, 0xEC, 0xEF),
-                text_muted: Color32::from_rgb(0xAE, 0xAE, 0xB6),
-                text_faint: Color32::from_rgb(0x97, 0x97, 0x9E),
-                icon: Color32::from_rgb(0xD4, 0xD4, 0xDA),
-                hover: Color32::from_rgb(0x34, 0x34, 0x3A),
-                pressed: Color32::from_rgb(0x3E, 0x3E, 0x45),
-                selected: Color32::from_rgb(0x23, 0x3A, 0x63),
-                accent: Color32::from_rgb(0x4B, 0x8B, 0xF5),
-                accent_text: Color32::from_rgb(0x8C, 0xB6, 0xFA),
-                accent_soft: Color32::from_rgb(0x24, 0x36, 0x57),
-                field: Color32::from_rgb(0x1E, 0x1E, 0x22),
-                badge_new: Color32::from_rgb(0x3D, 0x7D, 0xEE),
+                titlebar: Color32::from_rgb(0x21, 0x2B, 0x26),
+                chrome: Color32::from_rgb(0x21, 0x2B, 0x26),
+                panel: Color32::from_rgb(0x1D, 0x26, 0x21),
+                pasteboard: Color32::from_rgb(0x10, 0x15, 0x12),
+                card: Color32::from_rgb(0x26, 0x31, 0x2B),
+                border: Color32::from_rgb(0x33, 0x41, 0x3A),
+                divider: Color32::from_rgb(0x33, 0x41, 0x3A),
+                text: Color32::from_rgb(0xE4, 0xEB, 0xE6),
+                text_muted: Color32::from_rgb(0x9A, 0xAB, 0xA2),
+                text_faint: Color32::from_rgb(0x9A, 0xAB, 0xA2),
+                icon: Color32::from_rgb(0xD5, 0xDF, 0xD9),
+                hover: Color32::from_rgb(0x2D, 0x39, 0x33),
+                pressed: Color32::from_rgb(0x37, 0x45, 0x3E),
+                selected: Color32::from_rgb(0x24, 0x4B, 0x44),
+                accent: Color32::from_rgb(0x28, 0x7F, 0x74),
+                accent_text: Color32::from_rgb(0x74, 0xC7, 0xBA),
+                accent_soft: Color32::from_rgb(0x20, 0x3E, 0x39),
+                field: Color32::from_rgb(0x17, 0x1E, 0x1A),
+                badge_new: Color32::from_rgb(0x28, 0x7F, 0x74),
                 page_shadow: Color32::from_black_alpha(120),
-                radius: 6,
+                radius: 8,
             },
+        }
+    }
+
+    pub fn for_kind(kind: ThemeKind) -> Self {
+        Self::for_palette(kind, "sedge")
+    }
+
+    pub fn for_palette(kind: ThemeKind, palette: &str) -> Self {
+        let base = Self::fallback(kind);
+        let Some(m) = palette_mode_colors(palette, kind == ThemeKind::Dark) else {
+            return base;
+        };
+        let dark = kind == ThemeKind::Dark;
+        let chrome = m.chrome.unwrap_or(base.chrome);
+        let panel = m.panel.unwrap_or(base.panel);
+        let pasteboard = m.canvas.unwrap_or(base.pasteboard);
+        let sunken = m.sunken.unwrap_or(base.card);
+        let background = m.background.unwrap_or(panel);
+        let card = if dark || sunken != panel { sunken } else { background.lerp_to_gamma(Color32::WHITE, 0.5) };
+        let field = if dark { panel.lerp_to_gamma(pasteboard, 0.45) } else { panel.lerp_to_gamma(chrome, 0.30) };
+        let border = m.border.unwrap_or(base.border);
+        let divider = m.divider.unwrap_or(border);
+        let text = m.text.unwrap_or(base.text);
+        let accent = m.accent.unwrap_or(base.accent);
+        let accent_text = m.accent_text.unwrap_or(base.accent_text);
+        let surfaces = [chrome, panel, card, pasteboard];
+        let text_muted = ensure_aa_contrast(m.text_muted.unwrap_or(base.text_muted), text, &surfaces, 4.55);
+        let text_faint = ensure_aa_contrast(text_muted.lerp_to_gamma(panel, 0.12), text, &surfaces, 4.55);
+        let icon = text.lerp_to_gamma(text_muted, 0.20);
+        let hover = panel.lerp_to_gamma(text, if dark { 0.08 } else { 0.06 });
+        let pressed = panel.lerp_to_gamma(text, if dark { 0.14 } else { 0.11 });
+        let accent_soft = panel.lerp_to_gamma(accent, if dark { 0.24 } else { 0.14 });
+        let selected = panel.lerp_to_gamma(accent, if dark { 0.32 } else { 0.22 });
+        let radius = PARSED_PALETTES.get(palette).map_or(base.radius, |p| p.radius);
+        Self {
+            kind,
+            titlebar: chrome,
+            chrome,
+            panel,
+            pasteboard,
+            card,
+            border,
+            divider,
+            text,
+            text_muted,
+            text_faint,
+            icon,
+            hover,
+            pressed,
+            selected,
+            accent,
+            accent_text,
+            accent_soft,
+            field,
+            badge_new: accent,
+            page_shadow: base.page_shadow,
+            radius,
         }
     }
 
@@ -354,23 +528,34 @@ fn font_definitions_for_platform(prefer_hans: bool, platform: FontPolicyPlatform
     let mut fonts = FontDefinitions::default();
     let add = |fonts: &mut FontDefinitions, name: &str, bytes: &'static [u8]| {
         let data = FontData::from_static(bytes);
-        let data = if ["Inter", "Inter-Medium", "Inter-SemiBold", "JetBrainsMono"].contains(&name) {
-            data.tweak(primary_font_tweak(platform, name))
-        } else {
-            on_interface_baseline(data)
-        };
+        let data =
+            if ["PublicSans", "PublicSans-Medium", "PublicSans-SemiBold", "YoungSerif", "Inter", "Inter-Medium", "Inter-SemiBold", "JetBrainsMono"]
+                .contains(&name)
+            {
+                data.tweak(primary_font_tweak(platform, name))
+            } else {
+                on_interface_baseline(data)
+            };
         fonts.font_data.insert(name.to_owned(), Arc::new(data));
     };
+    add(&mut fonts, "PublicSans", include_bytes!("../../../assets/fonts/PublicSans-Regular.ttf"));
+    add(&mut fonts, "PublicSans-Medium", include_bytes!("../../../assets/fonts/PublicSans-Medium.ttf"));
+    add(&mut fonts, "PublicSans-SemiBold", include_bytes!("../../../assets/fonts/PublicSans-SemiBold.ttf"));
+    add(&mut fonts, "YoungSerif", include_bytes!("../../../assets/fonts/YoungSerif-Regular.ttf"));
     // Shared with typed signatures' fallback glyphs, so the font is embedded once.
     add(&mut fonts, "Inter", pdfcraft_fonts::INTER_REGULAR);
     add(&mut fonts, "Inter-Medium", include_bytes!("../../../assets/fonts/Inter-Medium.ttf"));
     add(&mut fonts, "Inter-SemiBold", include_bytes!("../../../assets/fonts/Inter-SemiBold.ttf"));
     add(&mut fonts, "JetBrainsMono", include_bytes!("../../../assets/fonts/JetBrainsMono-Regular.ttf"));
-    fonts.families.entry(FontFamily::Proportional).or_default().insert(0, "Inter".to_owned());
-    fonts.families.entry(FontFamily::Monospace).or_default().insert(0, "JetBrainsMono".to_owned());
+    let proportional = fonts.families.entry(FontFamily::Proportional).or_default();
+    proportional.insert(0, "PublicSans".to_owned());
+    proportional.insert(1, "Inter".to_owned());
+    let mono = fonts.families.entry(FontFamily::Monospace).or_default();
+    mono.insert(0, "JetBrainsMono".to_owned());
     // Keep missing Latin/Cyrillic letters in the app's own faces (for example Bulgarian ѝ,
     // absent from JetBrains Mono), before egui's defaults or optional system/CJK fallbacks.
-    fonts.families.entry(FontFamily::Monospace).or_default().insert(1, "Inter".to_owned());
+    mono.insert(1, "PublicSans".to_owned());
+    mono.insert(2, "Inter".to_owned());
     // The same static bytes pdfcraft-fonts uses for Japanese/Chinese text in PDFs: one copy, not two.
     for face in pdfcraft_fonts::ui_cjk_fonts(prefer_hans) {
         let name = face.name();
@@ -404,8 +589,12 @@ fn font_definitions_for_platform(prefer_hans: bool, platform: FontPolicyPlatform
         }
     }
     let fallback: Vec<String> = fonts.families[&FontFamily::Proportional].clone();
-    for (fam, primary) in [("medium", "Inter-Medium"), ("semibold", "Inter-SemiBold")] {
-        let mut stack = vec![primary.to_owned()];
+    for (fam, primary, secondary) in [
+        ("medium", "PublicSans-Medium", "Inter-Medium"),
+        ("semibold", "PublicSans-SemiBold", "Inter-SemiBold"),
+        ("display", "YoungSerif", "PublicSans-SemiBold"),
+    ] {
+        let mut stack = vec![primary.to_owned(), secondary.to_owned()];
         stack.extend(fallback.iter().cloned());
         fonts.families.insert(FontFamily::Name(fam.into()), stack);
     }
@@ -421,15 +610,23 @@ pub fn medium(size: f32) -> FontId {
 pub fn semibold(size: f32) -> FontId {
     FontId::new(size, FontFamily::Name("semibold".into()))
 }
+pub fn display(size: f32) -> FontId {
+    FontId::new(size, FontFamily::Name("display".into()))
+}
 
-/// Install the palette, widget styling, text sizes and right-to-left flag for the chosen theme.
+/// Install the default Sedge palette, widget styling, text sizes and right-to-left flag.
 pub fn apply(ctx: &egui::Context, kind: ThemeKind) {
+    apply_palette(ctx, kind, "sedge");
+}
+
+/// Install the chosen Sedge palette, widget styling, text sizes and right-to-left flag.
+pub fn apply_palette(ctx: &egui::Context, kind: ThemeKind, palette: &str) {
     // Keep the native window inherited. A concrete egui theme pins macOS's
     // NSWindow appearance and prevents winit from delivering ThemeChanged.
     // Our saved choice owns the palette; both egui branches receive it below.
     ctx.set_theme(egui::ThemePreference::System);
     let rtl = crate::i18n::current().rtl();
-    let t = Tokens::for_kind(kind);
+    let t = Tokens::for_palette(kind, palette);
     ctx.data_mut(|d| d.insert_temp(egui::Id::unique("pdfcraft-theme"), t));
     let mut v = if t.dark() { Visuals::dark() } else { Visuals::light() };
     v.panel_fill = t.panel;
@@ -441,8 +638,8 @@ pub fn apply(ctx: &egui::Context, kind: ThemeKind) {
     v.selection.stroke = Stroke::new(1.0, t.accent);
     v.hyperlink_color = t.accent_text;
     v.override_text_color = Some(t.text);
-    v.window_corner_radius = CornerRadius::same(10);
-    v.menu_corner_radius = CornerRadius::same(8);
+    v.window_corner_radius = CornerRadius::same(12);
+    v.menu_corner_radius = CornerRadius::same(10);
     v.window_shadow = egui::Shadow { offset: [0, 8], blur: 28, spread: 0, color: Color32::from_black_alpha(if t.dark() { 110 } else { 38 }) };
     v.popup_shadow = egui::Shadow { offset: [0, 4], blur: 16, spread: 0, color: Color32::from_black_alpha(if t.dark() { 90 } else { 30 }) };
     for w in [&mut v.widgets.noninteractive, &mut v.widgets.inactive, &mut v.widgets.hovered, &mut v.widgets.active, &mut v.widgets.open] {
@@ -478,9 +675,9 @@ pub fn apply(ctx: &egui::Context, kind: ThemeKind) {
         s.spacing.item_spacing = egui::vec2(8.0, 6.0);
         s.spacing.button_padding = egui::vec2(10.0, 5.0);
         s.spacing.menu_margin = egui::Margin::same(6);
-        s.spacing.scroll.bar_width = 8.0;
+        s.spacing.scroll.bar_width = 10.0;
         s.spacing.scroll.floating = true;
-        s.spacing.scroll.floating_width = 3.0;
+        s.spacing.scroll.floating_width = 4.0;
         s.spacing.scroll.foreground_color = true;
         s.text_styles.insert(egui::TextStyle::Body, regular(13.0));
         s.text_styles.insert(egui::TextStyle::Button, regular(13.0));

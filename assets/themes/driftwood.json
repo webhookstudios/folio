@@ -1,0 +1,58 @@
+{
+ "contrast_intent": "standard",
+ "dark": {
+  "accent.solid": "#914927",
+  "accent.text": "#d68b66",
+  "line.border": "#443b34",
+  "line.control_edge": "#a6978c",
+  "line.divider": "#443b34",
+  "surface.background": "#25211d",
+  "surface.canvas": "#161311",
+  "surface.chrome": "#2b2621",
+  "surface.panel": "#25211d",
+  "surface.sunken": "#312b26",
+  "text.muted": "#a6978c",
+  "text.normal": "#e9e5e2",
+  "text.on_accent": "#ffffff"
+ },
+ "id": "webhookstudios.driftwood",
+ "light": {
+  "accent.solid": "#a4532c",
+  "accent.text": "#8e4522",
+  "line.border": "#d9cdbd",
+  "line.control_edge": "#6f6156",
+  "line.divider": "#d9cdbd",
+  "surface.background": "#faf7f1",
+  "surface.canvas": "#dbd5cd",
+  "surface.chrome": "#ebe3d7",
+  "surface.panel": "#faf7f1",
+  "surface.sunken": "#fdfbf7",
+  "text.muted": "#6f6156",
+  "text.normal": "#2f2620",
+  "text.on_accent": "#ffffff"
+ },
+ "name": "Driftwood",
+ "schema": "craft-design-theme",
+ "schema_version": 1,
+ "seeds": {
+  "accent": "#a4532c",
+  "neutral": "#6f6156",
+  "status": {
+   "bad": "#b4412f",
+   "good": "#2e7d4f",
+   "info": "#a4532c",
+   "warn": "#c99a2e"
+  }
+ },
+ "shape": {
+  "radius": {
+   "button": 8,
+   "control": 8,
+   "panel": 12,
+   "surface": 12,
+   "window": 12
+  }
+ },
+ "variants": "both",
+ "version": 1
+}

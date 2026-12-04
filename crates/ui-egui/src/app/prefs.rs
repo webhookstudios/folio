@@ -42,9 +42,18 @@ impl PdfCraftApp {
         self.theme_preference = preference;
         if let Some(ctx) = self.ctx.clone() {
             self.sync_theme(&ctx);
-            theme::apply(&ctx, self.theme);
+            theme::apply_palette(&ctx, self.theme, &self.palette);
         } else {
             self.theme = preference.resolve(None, ThemeKind::Light);
+        }
+    }
+
+    /// Sets the active Sedge family palette id and applies it immediately.
+    pub fn set_palette(&mut self, id: &str) {
+        let canonical = theme::SEDGE_THEMES.iter().find(|(k, ..)| *k == id).map_or("sedge", |(k, ..)| *k);
+        self.palette = canonical.to_owned();
+        if let Some(ctx) = self.ctx.clone() {
+            theme::apply_palette(&ctx, self.theme, &self.palette);
         }
     }
 
@@ -104,6 +113,7 @@ impl PdfCraftApp {
             "pinned_folders": self.pinned.folders,
             "pinned_folders_collapsed": self.pinned.collapsed,
             "theme": self.theme_preference,
+            "palette": self.palette,
             "scroll_speed": self.scroll_speed,
             "invert_middle_drag": self.invert_middle_drag,
             "animation_effects": self.animation_effects,
@@ -289,6 +299,9 @@ impl PdfCraftApp {
                 }
             }
             self.pinned_tools = tools;
+        }
+        if let Some(palette) = v["palette"].as_str() {
+            self.set_palette(palette);
         }
         if let Ok(preference) = serde_json::from_value::<ThemePreference>(v["theme"].clone()) {
             self.set_theme_preference(preference);

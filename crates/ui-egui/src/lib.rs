@@ -94,6 +94,7 @@ mod persist;
 mod platform;
 #[cfg(not(target_arch = "wasm32"))]
 mod script_dialog;
+pub(crate) mod sedge;
 mod state;
 mod tools;
 mod workflows;
@@ -378,6 +379,8 @@ pub struct PdfCraftApp {
     /// Resolved colours, including the current OS theme when following the system.
     pub theme: ThemeKind,
     pub theme_preference: ThemePreference,
+    /// Active Sedge family color palette id (`sedge`, `birch`, ...).
+    pub palette: String,
     /// The reading-colours preference (Preferences ▸ Reading colours): applied to every open
     /// document, and documents open with it (Acrobat's Replace Document Colors).
     pub reading_colors: pdfcraft_render::ReadingColors,

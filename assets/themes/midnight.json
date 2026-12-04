@@ -1,0 +1,58 @@
+{
+ "contrast_intent": "standard",
+ "dark": {
+  "accent.solid": "#3f6fd1",
+  "accent.text": "#8fb1f5",
+  "line.border": "#2a3550",
+  "line.control_edge": "#93a0bb",
+  "line.divider": "#2a3550",
+  "surface.background": "#161c2c",
+  "surface.canvas": "#0c0f18",
+  "surface.chrome": "#1a2133",
+  "surface.panel": "#161c2c",
+  "surface.sunken": "#1f2840",
+  "text.muted": "#93a0bb",
+  "text.normal": "#e2e8f5",
+  "text.on_accent": "#ffffff"
+ },
+ "id": "webhookstudios.midnight",
+ "light": {
+  "accent.solid": "#2751a5",
+  "accent.text": "#22448c",
+  "line.border": "#cccfd7",
+  "line.control_edge": "#586174",
+  "line.divider": "#cccfd7",
+  "surface.background": "#f6f7f8",
+  "surface.canvas": "#d6d8dc",
+  "surface.chrome": "#e5e7eb",
+  "surface.panel": "#f6f7f8",
+  "surface.sunken": "#fbfbfc",
+  "text.muted": "#586174",
+  "text.normal": "#1d212a",
+  "text.on_accent": "#ffffff"
+ },
+ "name": "Midnight",
+ "schema": "craft-design-theme",
+ "schema_version": 1,
+ "seeds": {
+  "accent": "#3f6fd1",
+  "neutral": "#93a0bb",
+  "status": {
+   "bad": "#b4412f",
+   "good": "#2e7d4f",
+   "info": "#3f6fd1",
+   "warn": "#c99a2e"
+  }
+ },
+ "shape": {
+  "radius": {
+   "button": 8,
+   "control": 8,
+   "panel": 12,
+   "surface": 12,
+   "window": 12
+  }
+ },
+ "variants": "both",
+ "version": 1
+}

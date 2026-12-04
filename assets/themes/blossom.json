@@ -1,0 +1,58 @@
+{
+ "contrast_intent": "standard",
+ "dark": {
+  "accent.solid": "#813656",
+  "accent.text": "#c67798",
+  "line.border": "#43353a",
+  "line.control_edge": "#a48e96",
+  "line.divider": "#43353a",
+  "surface.background": "#251d20",
+  "surface.canvas": "#151113",
+  "surface.chrome": "#2a2225",
+  "surface.panel": "#251d20",
+  "surface.sunken": "#30272a",
+  "text.muted": "#a48e96",
+  "text.normal": "#e8e3e5",
+  "text.on_accent": "#ffffff"
+ },
+ "id": "webhookstudios.blossom",
+ "light": {
+  "accent.solid": "#b04a75",
+  "accent.text": "#953b61",
+  "line.border": "#e3cfd6",
+  "line.control_edge": "#6e5860",
+  "line.divider": "#e3cfd6",
+  "surface.background": "#fdf7f9",
+  "surface.canvas": "#dfd7da",
+  "surface.chrome": "#f0e2e7",
+  "surface.panel": "#fdf7f9",
+  "surface.sunken": "#fffafc",
+  "text.muted": "#6e5860",
+  "text.normal": "#2e1f25",
+  "text.on_accent": "#ffffff"
+ },
+ "name": "Blossom",
+ "schema": "craft-design-theme",
+ "schema_version": 1,
+ "seeds": {
+  "accent": "#b04a75",
+  "neutral": "#6e5860",
+  "status": {
+   "bad": "#b4412f",
+   "good": "#2e7d4f",
+   "info": "#b04a75",
+   "warn": "#c99a2e"
+  }
+ },
+ "shape": {
+  "radius": {
+   "button": 8,
+   "control": 8,
+   "panel": 12,
+   "surface": 12,
+   "window": 12
+  }
+ },
+ "variants": "both",
+ "version": 1
+}

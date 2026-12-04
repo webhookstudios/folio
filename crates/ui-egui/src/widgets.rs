@@ -711,15 +711,19 @@ pub fn artcraft_mark(ui: &mut egui::Ui, size: f32) -> Response {
     )
 }
 
-/// Buttons for every community link (`pdfcraft_engine::links`), Discord first and prominent.
+/// Buttons for Folio's community and repository links, excluding Discord.
 /// Returns the registry command of the one clicked.
 pub fn community_links(ui: &mut egui::Ui) -> Option<&'static str> {
     let mut clicked = None;
     ui.horizontal_wrapped(|ui| {
         ui.spacing_mut().item_spacing = vec2(8.0, 8.0);
-        for (i, l) in pdfcraft_engine::links::LINKS.iter().enumerate() {
-            let resp = if i == 0 { icon_pill(ui, l.icon, tl!("Join our Discord"), true) } else { icon_pill(ui, l.icon, tl!(l.label), false) };
-            if resp.on_hover_text(l.url).clicked() {
+        for l in pdfcraft_engine::links::LINKS.iter().filter(|l| l.command != "help.discord") {
+            let label = match l.command {
+                "help.github" => "Folio on GitHub",
+                _ => l.label,
+            };
+            let resp = icon_pill(ui, l.icon, tl!(label), l.command == "help.github");
+            if resp.on_hover_text("https://github.com/webhookstudios/folio").clicked() {
                 clicked = Some(l.command);
             }
         }

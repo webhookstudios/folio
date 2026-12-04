@@ -61,7 +61,7 @@ pub fn tab_strip(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
     }
     // With the lights at the right (a right-to-left system language), the strip is the mirror
     // image of the usual one: Home beside the lights, the tabs and Open after it, and the
-    // Discord, shortcuts and theme buttons at the far end.
+    // preferences, theme, palette and shortcuts buttons at the far end.
     let mirrored = mac && app.titlebar_lights_right == Some(true);
     let (left, right) = match (mac, mirrored) {
         (true, false) => (MAC_CONTENT_LEFT as i8, 10),
@@ -108,11 +108,8 @@ pub fn tab_strip(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                     app.active = None;
                     app.combine_tab.focused = false;
                 }
-                // Reserve the three icon buttons, Discord and their gaps outside the scrolling tabs.
-                let controls_width = ui.fonts_mut(|f| f.layout_no_wrap("Discord".into(), theme::medium(13.0), t.text).size().x)
-                    + 3.0 * button
-                    + 54.0
-                    + window_controls::width(&controls.right);
+                // Reserve the four icon buttons (Preferences, Display theme, Color palette, Shortcuts) and their gaps outside the scrolling tabs.
+                let controls_width = 4.0 * button + 48.0 + window_controls::width(&controls.right);
                 // Open stays in sight after the tabs: its icon, text and padding, and the gaps around it.
                 let open_width = ui.fonts_mut(|f| f.layout_no_wrap(tl!("Open").into(), theme::medium(13.0), t.text).size().x) + 38.0 + 12.0;
                 let mut tabs_width = (ui.available_width() - controls_width - open_width).max(0.0);
@@ -314,7 +311,7 @@ pub fn tab_strip(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                     };
                     let tip = format!("{}: {label}", tl!("Display theme"));
                     let response = icons::button(ui, icon, button, false, &tip);
-                    // A click cycles System, Light, Dark; a right-click opens the menu.
+                    // A click cycles System, Light, Dark; a right-click opens the theme & palette menu.
                     if response.clicked() {
                         app.execute(match app.theme_preference {
                             ThemePreference::System => "view.theme.light",
@@ -323,12 +320,9 @@ pub fn tab_strip(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                         });
                     }
                     egui::Popup::context_menu(&response).id(response.id.with("theme_menu")).show(|ui| appearance_menu(app, ui));
+                    palette_button(app, ui, &t, button);
                     if icons::button(ui, "circle-help", button, false, tl!("Keyboard shortcuts")).clicked() {
                         app.dialog = Some(Dialog::Shortcuts);
-                    }
-                    // One click to the community, from anywhere in the app.
-                    if widgets::ghost_button_sized(ui, "messages-square", "Discord", tab_h).on_hover_text(pdfcraft_engine::links::DISCORD).clicked() {
-                        app.execute("help.discord");
                     }
                 });
             });
@@ -371,8 +365,75 @@ fn combine_tab(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens, cap: Option
     }
 }
 
-/// The right-click menu on the title bar's theme button.
+/// Top-bar Color palette swatch button that opens the 12-palette Sedge picker.
+fn palette_button(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens, button: f32) {
+    let tip = format!("{}: {}", tl!("Color palette"), theme::palette_label(&app.palette));
+    let (rect, resp) = ui.allocate_exact_size(vec2(button, button), Sense::click());
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, &tip));
+    let press = theme::Press::track(ui, &resp);
+    press.wash(ui, rect, CornerRadius::same(t.radius), false);
+    let center = rect.center() + press.offset();
+    ui.painter().circle_filled(center, 7.0, t.accent);
+    ui.painter().circle_stroke(center, 7.0, Stroke::new(1.0, t.border));
+    let resp = theme::hand(resp).on_hover_text(&tip);
+    egui::Popup::menu(&resp).id(resp.id.with("sedge_palette_menu")).show(|ui| appearance_menu(app, ui));
+}
+
+/// Draws one Sedge palette row inside the theme popup menu; returns `true` when clicked.
+fn palette_menu_row(ui: &mut egui::Ui, t: &Tokens, id: &str, label: &str, active: bool, dark: bool) -> bool {
+    let swatch = theme::palette_swatch(id, dark);
+    let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 24.0), Sense::click());
+    resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::MenuItemRadio, true, active, label));
+    if resp.hovered() || active {
+        let fill = if active { t.accent_soft } else { t.hover };
+        ui.painter().rect_filled(rect, CornerRadius::same(6), fill);
+    }
+    ui.painter().circle_filled(egui::pos2(rect.left() + 14.0, rect.center().y), 5.5, swatch);
+    ui.painter().text(
+        egui::pos2(rect.left() + 28.0, rect.center().y),
+        egui::Align2::LEFT_CENTER,
+        label,
+        if active { theme::semibold(12.5) } else { theme::regular(12.5) },
+        t.text,
+    );
+    if active {
+        let check_rect = Rect::from_center_size(egui::pos2(rect.right() - 14.0, rect.center().y), vec2(12.0, 12.0));
+        icons::paint(ui, check_rect, "check", 12.0, t.accent_text);
+    }
+    if resp.hovered() {
+        crate::sedge::theme_preview::show(ui.ctx(), id, label, dark, rect);
+    }
+    theme::hand(resp).clicked()
+}
+
+/// The theme and Sedge palette picker menu (shown from the Color palette button or Theme right-click).
 fn appearance_menu(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
+    ui.set_min_width(196.0);
+    let dark = app.theme == crate::theme::ThemeKind::Dark;
+    let t = Tokens::get(ui.ctx());
+    ui.horizontal(|ui| {
+        for (pref, label, cmd) in [
+            (ThemePreference::System, tl!("System"), "view.theme.system"),
+            (ThemePreference::Light, tl!("Light"), "view.theme.light"),
+            (ThemePreference::Dark, tl!("Dark"), "view.theme.dark"),
+        ] {
+            if ui.add(egui::Button::selectable(app.theme_preference == pref, label)).clicked() {
+                app.execute(cmd);
+            }
+        }
+    });
+    ui.separator();
+    let mut picked = None;
+    for (id, label, _) in theme::SEDGE_THEMES {
+        if palette_menu_row(ui, &t, id, label, app.palette == *id, dark) {
+            picked = Some(*id);
+            ui.close();
+        }
+    }
+    if let Some(id) = picked {
+        app.set_palette(id);
+    }
+    ui.separator();
     if ui.button(tl!("Appearance settings…")).clicked() {
         app.dialog = Some(Dialog::Preferences);
         ui.close();
@@ -677,7 +738,7 @@ fn tab(ui: &mut egui::Ui, spec: TabSpec<'_>, close: &mut Option<usize>) -> egui:
             press.fill(Color32::TRANSPARENT, t.hover, t.pressed)
         };
         if bg.a() > 0 {
-            ui.painter().rect_filled(rect, CornerRadius { nw: 7, ne: 7, sw: 0, se: 0 }, bg);
+            ui.painter().rect_filled(rect, CornerRadius { nw: 8, ne: 8, sw: 0, se: 0 }, bg);
         }
         icons::paint(
             ui,

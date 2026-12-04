@@ -1,0 +1,58 @@
+{
+ "contrast_intent": "standard",
+ "dark": {
+  "accent.solid": "#496f5b",
+  "accent.text": "#8ab29d",
+  "line.border": "#393e3b",
+  "line.control_edge": "#959d97",
+  "line.divider": "#393e3b",
+  "surface.background": "#202320",
+  "surface.canvas": "#121413",
+  "surface.chrome": "#252825",
+  "surface.panel": "#202320",
+  "surface.sunken": "#2a2d2a",
+  "text.muted": "#959d97",
+  "text.normal": "#e4e7e5",
+  "text.on_accent": "#ffffff"
+ },
+ "id": "webhookstudios.birch",
+ "light": {
+  "accent.solid": "#3b5a4a",
+  "accent.text": "#2f4a3c",
+  "line.border": "#d3d8d4",
+  "line.control_edge": "#5d655f",
+  "line.divider": "#d3d8d4",
+  "surface.background": "#fbfbfa",
+  "surface.canvas": "#dcdcdb",
+  "surface.chrome": "#eaecea",
+  "surface.panel": "#fbfbfa",
+  "surface.sunken": "#ffffff",
+  "text.muted": "#5d655f",
+  "text.normal": "#1f2421",
+  "text.on_accent": "#ffffff"
+ },
+ "name": "Birch",
+ "schema": "craft-design-theme",
+ "schema_version": 1,
+ "seeds": {
+  "accent": "#3b5a4a",
+  "neutral": "#5d655f",
+  "status": {
+   "bad": "#b4412f",
+   "good": "#2e7d4f",
+   "info": "#3b5a4a",
+   "warn": "#c99a2e"
+  }
+ },
+ "shape": {
+  "radius": {
+   "button": 8,
+   "control": 8,
+   "panel": 12,
+   "surface": 12,
+   "window": 12
+  }
+ },
+ "variants": "both",
+ "version": 1
+}

@@ -1,0 +1,58 @@
+{
+ "contrast_intent": "standard",
+ "dark": {
+  "accent.solid": "#4f6f8f",
+  "accent.text": "#a7c1db",
+  "line.border": "#363a40",
+  "line.control_edge": "#9da3ab",
+  "line.divider": "#363a40",
+  "surface.background": "#1f2125",
+  "surface.canvas": "#111214",
+  "surface.chrome": "#24272b",
+  "surface.panel": "#1f2125",
+  "surface.sunken": "#2a2d32",
+  "text.muted": "#9da3ab",
+  "text.normal": "#e5e7ea",
+  "text.on_accent": "#ffffff"
+ },
+ "id": "webhookstudios.slate",
+ "light": {
+  "accent.solid": "#496683",
+  "accent.text": "#3e5770",
+  "line.border": "#ced1d5",
+  "line.control_edge": "#5e656e",
+  "line.divider": "#ced1d5",
+  "surface.background": "#f7f7f8",
+  "surface.canvas": "#d6d8dc",
+  "surface.chrome": "#e6e8ea",
+  "surface.panel": "#f7f7f8",
+  "surface.sunken": "#fbfbfb",
+  "text.muted": "#5e656e",
+  "text.normal": "#212326",
+  "text.on_accent": "#ffffff"
+ },
+ "name": "Slate",
+ "schema": "craft-design-theme",
+ "schema_version": 1,
+ "seeds": {
+  "accent": "#4f6f8f",
+  "neutral": "#9da3ab",
+  "status": {
+   "bad": "#b4412f",
+   "good": "#2e7d4f",
+   "info": "#4f6f8f",
+   "warn": "#c99a2e"
+  }
+ },
+ "shape": {
+  "radius": {
+   "button": 8,
+   "control": 8,
+   "panel": 12,
+   "surface": 12,
+   "window": 12
+  }
+ },
+ "variants": "both",
+ "version": 1
+}

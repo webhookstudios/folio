@@ -44,6 +44,12 @@ impl PdfCraftApp {
                 };
                 self.set_theme_preference(preference);
             }
+            ("sedge_palette", _) => {
+                if !theme::SEDGE_THEMES.iter().any(|(id, ..)| *id == value) {
+                    return Err(format!("unknown palette {value}"));
+                }
+                self.set_palette(value);
+            }
             ("show_page_edge_shadows", _) => {
                 self.show_page_edge_shadows = value.parse::<bool>().map_err(|_| "show_page_edge_shadows must be true or false")?;
             }

@@ -230,7 +230,9 @@ impl PdfCraftApp {
                 }
             }
             link if pdfcraft_engine::links::for_command(link).is_some() => {
-                if let Some(l) = pdfcraft_engine::links::for_command(link) {
+                if matches!(link, "help.discord" | "help.github" | "help.app_page" | "help.website") {
+                    self.open_url("https://github.com/webhookstudios/folio");
+                } else if let Some(l) = pdfcraft_engine::links::for_command(link) {
                     self.open_url(l.url);
                 }
             }
@@ -363,6 +365,11 @@ impl PdfCraftApp {
             "view.theme.system" => self.set_theme_preference(ThemePreference::System),
             "view.theme.light" => self.set_theme_preference(ThemePreference::Light),
             "view.theme.dark" => self.set_theme_preference(ThemePreference::Dark),
+            command if command.starts_with("view.sedge_palette.") => {
+                if let Some(id) = command.strip_prefix("view.sedge_palette.") {
+                    self.set_palette(id);
+                }
+            }
             "view.fit_visible" => {
                 if let Some(i) = self.active
                     && let Err(e) = self.fit_visible(i)

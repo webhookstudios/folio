@@ -1,0 +1,58 @@
+{
+ "contrast_intent": "standard",
+ "dark": {
+  "accent.solid": "#a8466f",
+  "accent.text": "#eb9bbd",
+  "line.border": "#3d3042",
+  "line.control_edge": "#b49fb2",
+  "line.divider": "#3d3042",
+  "surface.background": "#221a26",
+  "surface.canvas": "#130e15",
+  "surface.chrome": "#271e2b",
+  "surface.panel": "#221a26",
+  "surface.sunken": "#2d2332",
+  "text.muted": "#b49fb2",
+  "text.normal": "#efe3ee",
+  "text.on_accent": "#ffffff"
+ },
+ "id": "webhookstudios.dusk",
+ "light": {
+  "accent.solid": "#903c5f",
+  "accent.text": "#7a3351",
+  "line.border": "#d7ccd6",
+  "line.control_edge": "#735970",
+  "line.divider": "#d7ccd6",
+  "surface.background": "#f8f6f8",
+  "surface.canvas": "#dcd6db",
+  "surface.chrome": "#ebe5ea",
+  "surface.panel": "#f8f6f8",
+  "surface.sunken": "#fcfbfc",
+  "text.muted": "#735970",
+  "text.normal": "#281f27",
+  "text.on_accent": "#ffffff"
+ },
+ "name": "Dusk",
+ "schema": "craft-design-theme",
+ "schema_version": 1,
+ "seeds": {
+  "accent": "#a8466f",
+  "neutral": "#b49fb2",
+  "status": {
+   "bad": "#b4412f",
+   "good": "#2e7d4f",
+   "info": "#a8466f",
+   "warn": "#c99a2e"
+  }
+ },
+ "shape": {
+  "radius": {
+   "button": 8,
+   "control": 8,
+   "panel": 12,
+   "surface": 12,
+   "window": 12
+  }
+ },
+ "variants": "both",
+ "version": 1
+}
