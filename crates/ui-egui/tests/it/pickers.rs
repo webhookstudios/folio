@@ -8,8 +8,8 @@ use crate::support;
 
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
-use pdfcraft_render::{PageRenderer, RenderRequest, RequestKind};
-use pdfcraft_ui_egui::PdfCraftApp;
+use folio_render::{PageRenderer, RenderRequest, RequestKind};
+use folio_ui_egui::PdfCraftApp;
 
 /// An `n`-page document with a proper xref table.
 fn fixture(n: usize) -> Vec<u8> {
@@ -135,7 +135,7 @@ fn dirty(app: &PdfCraftApp, view: usize) -> bool {
 }
 
 fn rotate_first_page(app: &mut PdfCraftApp) {
-    app.apply_edit(pdfcraft_engine::Edit::RotatePages { pages: vec![0], degrees: 90 });
+    app.apply_edit(folio_engine::Edit::RotatePages { pages: vec![0], degrees: 90 });
 }
 
 #[test]
@@ -147,7 +147,7 @@ fn save_as_writes_on_a_later_frame_including_edits_made_meanwhile() {
     assert!(h.state_mut().execute("file.save_as"));
     assert!(!out.exists(), "the command must not wait for the picker");
     // The user keeps working while the panel is open.
-    h.state_mut().apply_edit(pdfcraft_engine::Edit::DeletePages { pages: vec![0] });
+    h.state_mut().apply_edit(folio_engine::Edit::DeletePages { pages: vec![0] });
     h.run_steps(2);
     assert_eq!(page_count(std::fs::read(&out).unwrap()), 2, "the edit made while choosing is saved too");
     assert!(!dirty(h.state(), 0));
@@ -425,7 +425,7 @@ fn extracted_pages_are_not_deleted_if_the_document_was_edited_while_choosing_the
     h.state_mut().extract_selection();
     // While the folder picker is open the user deletes page 1 themselves: the page that would
     // now be deleted is the original page 2, which was never written out.
-    h.state_mut().apply_edit(pdfcraft_engine::Edit::DeletePages { pages: vec![0] });
+    h.state_mut().apply_edit(folio_engine::Edit::DeletePages { pages: vec![0] });
     h.run_steps(2);
     assert!(dir.join("doc0 (page 1).pdf").exists(), "the extracted file is still written");
     assert_eq!(pages(h.state(), 0), 2, "nothing more is deleted");
@@ -470,7 +470,7 @@ fn an_image_pick_is_dropped_if_the_document_was_edited_meanwhile() {
     // Replace image 0 on page 2...
     h.state_mut().replace_image_dialog(1, 0);
     // ...but page 1 is deleted while choosing: "page 2" is now a different page.
-    h.state_mut().apply_edit(pdfcraft_engine::Edit::DeletePages { pages: vec![0] });
+    h.state_mut().apply_edit(folio_engine::Edit::DeletePages { pages: vec![0] });
     h.run_steps(2);
     assert_eq!(pages(h.state(), 0), 1);
     let toast = h.state().toast.as_ref().map(|(m, _)| m.clone()).unwrap_or_default();
@@ -507,8 +507,8 @@ fn a_watermark_file_from_browse_lands_only_in_the_dialog_that_asked() {
 
 /// Browsers read picked files asynchronously and queue them on `requests` (#167): the request
 /// is made when the picker opens, so it is bound to the document active then.
-fn browser_insert(h: &Harness<'static, PdfCraftApp>, pages: usize) -> pdfcraft_ui_egui::FileRequest {
-    h.state().file_request(pdfcraft_ui_egui::FilePurpose::InsertPages, vec![("b.pdf".into(), fixture(pages))])
+fn browser_insert(h: &Harness<'static, PdfCraftApp>, pages: usize) -> folio_ui_egui::FileRequest {
+    h.state().file_request(folio_ui_egui::FilePurpose::InsertPages, vec![("b.pdf".into(), fixture(pages))])
 }
 
 #[test]
@@ -541,7 +541,7 @@ fn a_browser_insert_that_arrives_after_switching_documents_changes_neither() {
 fn a_browser_insert_into_a_document_edited_meanwhile_is_refused() {
     let mut h = harness(&[3]);
     let request = browser_insert(&h, 1);
-    h.state_mut().apply_edit(pdfcraft_engine::Edit::DeletePages { pages: vec![0] });
+    h.state_mut().apply_edit(folio_engine::Edit::DeletePages { pages: vec![0] });
     h.state_mut().requests.lock().unwrap().push(request);
     h.run_steps(2);
     assert_eq!(pages(h.state(), 0), 2, "only the user's own edit applied");
@@ -552,9 +552,9 @@ fn replace_pages_applies_only_to_the_document_its_dialog_was_opened_on() {
     for switch in [false, true] {
         let mut h = harness(&[3, 3]);
         h.state_mut().active = Some(0);
-        h.state_mut().use_files(pdfcraft_ui_egui::FilePurpose::ReplacePages, vec![("r.pdf".into(), fixture(1))]);
+        h.state_mut().use_files(folio_ui_egui::FilePurpose::ReplacePages, vec![("r.pdf".into(), fixture(1))]);
         h.run_steps(2);
-        assert_eq!(h.state().dialog, Some(pdfcraft_ui_egui::Dialog::ReplacePages));
+        assert_eq!(h.state().dialog, Some(folio_ui_egui::Dialog::ReplacePages));
         if switch {
             // A file opened meanwhile (a browser read finishing) becomes the active document.
             h.state_mut().active = Some(1);
@@ -604,8 +604,8 @@ fn a_startup_url_opens_in_front_when_the_user_has_not_started_working() {
 
 #[test]
 fn a_late_startup_url_preserves_the_current_edit_workspace_and_save_target() {
-    use pdfcraft_engine::{Edit, InitialView, Magnification, Navigation, Session};
-    use pdfcraft_ui_egui::{LeftPanel, Mode, QuickTool, RightPanel};
+    use folio_engine::{Edit, InitialView, Magnification, Navigation, Session};
+    use folio_ui_egui::{LeftPanel, Mode, QuickTool, RightPanel};
 
     // A downloaded PDF can ask to show a different panel and magnification. Its own view
     // should honour those settings without taking the user's workspace away.
@@ -710,7 +710,7 @@ fn a_broken_late_startup_file_reports_its_error_without_changing_the_active_docu
 }
 
 fn encrypted_fixture() -> Vec<u8> {
-    use pdfcraft_engine::{Edit, Protection, Session};
+    use folio_engine::{Edit, Protection, Session};
     let mut s = Session::new();
     let id = s.open("encrypted.pdf", None, std::sync::Arc::new(fixture(1)), None).unwrap();
     s.apply(id, Edit::Protect(Protection { open_password: Some("test-password".into()), ..Default::default() })).unwrap();
@@ -871,7 +871,7 @@ fn the_open_password_can_be_typed_through_an_input_method_however_the_file_is_op
 /// The permissions password prompt is the same box (#2818).
 #[test]
 fn the_permissions_password_can_be_typed_through_an_input_method() {
-    use pdfcraft_engine::{Edit, Protection, Session};
+    use folio_engine::{Edit, Protection, Session};
     let mut s = Session::new();
     let id = s.open("locked.pdf", None, std::sync::Arc::new(fixture(1)), None).unwrap();
     s.apply(id, Edit::Protect(Protection { permissions_password: Some("owner".into()), ..Default::default() })).unwrap();
@@ -904,10 +904,10 @@ fn a_late_startup_url_preserves_the_combine_files_tab() {
 #[test]
 fn a_late_startup_url_waits_for_an_existing_dialog_to_close() {
     let mut h = harness(&[3]);
-    h.state_mut().dialog = Some(pdfcraft_ui_egui::Dialog::Preferences);
+    h.state_mut().dialog = Some(folio_ui_egui::Dialog::Preferences);
     deliver_startup(&h, "late.pdf", fixture(1));
     h.run_steps(2);
-    assert_eq!(h.state().dialog, Some(pdfcraft_ui_egui::Dialog::Preferences));
+    assert_eq!(h.state().dialog, Some(folio_ui_egui::Dialog::Preferences));
     assert_eq!(h.state().views.len(), 1);
     assert_eq!(h.state().startup_inbox.lock().unwrap().len(), 1);
     h.state_mut().dialog = None;
@@ -929,10 +929,10 @@ fn a_late_startup_text_file_is_still_converted_without_stealing_focus() {
 
 #[test]
 fn a_background_startup_forms_script_notice_waits_until_its_tab_is_selected() {
-    let template = pdfcraft_xfa::fixtures::scripted_template()
+    let template = folio_xfa::fixtures::scripted_template()
         .replace("if (qty.rawValue === null) qty.rawValue = 2;", r#"xfa.host.messageBox("Late form opened");"#);
     let mut h = harness(&[3]);
-    deliver_startup(&h, "late-form.pdf", pdfcraft_xfa::fixtures::shell(&template));
+    deliver_startup(&h, "late-form.pdf", folio_xfa::fixtures::shell(&template));
     h.run_steps(2);
     assert_eq!(h.state().active, Some(0));
     assert!(h.state().toast.is_none(), "the background form must not interrupt the current document");
@@ -954,7 +954,7 @@ fn a_background_forms_highlight_request_applies_at_once() {
     h.state_mut().view_defaults.highlight_fields = false;
     h.state_mut().views[0].highlight_fields = false;
     h.run_steps(1);
-    deliver_startup(&h, "late-form.pdf", pdfcraft_xfa::fixtures::shell(&pdfcraft_xfa::fixtures::layout_ready_template()));
+    deliver_startup(&h, "late-form.pdf", folio_xfa::fixtures::shell(&folio_xfa::fixtures::layout_ready_template()));
     h.run_steps(2);
     assert_eq!(h.state().active, Some(0), "it opened behind the current document");
     assert!(h.state().views[1].highlight_fields, "the background form is highlighted");
@@ -1064,7 +1064,7 @@ fn a_saved_attachment_carries_the_documents_zone() {
     let local = dir.0.join("local.pdf");
     std::fs::write(&local, attachment_fixture()).unwrap();
     let mut h = harness(&[]);
-    let opened = [(Some(&mail), zone), (Some(&local), pdfcraft_platform::zone::INTERNET_ZONE), (None, pdfcraft_platform::zone::INTERNET_ZONE)];
+    let opened = [(Some(&mail), zone), (Some(&local), folio_platform::zone::INTERNET_ZONE), (None, folio_platform::zone::INTERNET_ZONE)];
     for (i, (path, expected)) in opened.into_iter().enumerate() {
         h.state_mut().open_bytes(&format!("doc{i}.pdf"), path.map(|p| p.to_string_lossy().into_owned()), attachment_fixture()).unwrap();
         h.run_steps(2);
@@ -1104,12 +1104,12 @@ fn files_written_from_an_attachment_tab_stay_inside_the_chosen_folder() {
         h.run_steps(2);
         assert_eq!(h.state().views.len(), 2, "{name}: the attachment opens as a tab");
         h.state_mut().export_dir_override = Some(out.to_string_lossy().into_owned());
-        h.state_mut().split_active(&pdfcraft_ui_egui::SplitPlan::By(pdfcraft_engine::SplitBy::PageCount(1)));
+        h.state_mut().split_active(&folio_ui_egui::SplitPlan::By(folio_engine::SplitBy::PageCount(1)));
         let written = files_under(&dir.0);
         assert_eq!(written.len(), 2, "{name}: two split parts, got {written:?}");
         assert!(written.iter().all(|p| p.parent() == Some(out.as_path())), "{name}: {written:?}");
         // Extract writes page 1 under the name Split gave it.
-        h.state_mut().extract_draft = pdfcraft_ui_egui::ExtractDraft { separate: true, ..Default::default() };
+        h.state_mut().extract_draft = folio_ui_egui::ExtractDraft { separate: true, ..Default::default() };
         h.state_mut().extract_selection();
         assert!(h.state().toast.as_ref().is_some_and(|t| t.0.starts_with("Wrote 1 file")), "{name}: {:?}", h.state().toast);
         assert_eq!(files_under(&dir.0), written, "{name}");

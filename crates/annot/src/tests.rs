@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use pdfcraft_cos::{Document, ObjRef, Object, SaveOptions, write_incremental};
+use folio_cos::{Document, ObjRef, Object, SaveOptions, write_incremental};
 
 use super::modify::text_box_of;
 use super::*;
@@ -1201,7 +1201,7 @@ fn page_links_keep_their_zoom() {
         d.remove(b"Dest");
         d.remove(b"A");
         if key == "A" {
-            let mut go_to = pdfcraft_cos::Dict::new();
+            let mut go_to = folio_cos::Dict::new();
             go_to.set(b"S".to_vec(), Object::name("GoTo"));
             go_to.set(b"D".to_vec(), value);
             d.set(b"A".to_vec(), Object::Dict(go_to));
@@ -1245,7 +1245,7 @@ fn a_rewritten_link_keeps_its_own_zoom_factor() {
         let mut d = doc.get(obj).as_dict().cloned().unwrap();
         d.remove(b"Dest");
         if key == "A" {
-            let mut go_to = pdfcraft_cos::Dict::new();
+            let mut go_to = folio_cos::Dict::new();
             go_to.set(b"S".to_vec(), Object::name("GoTo"));
             go_to.set(b"D".to_vec(), xyz(pages[1], factor.clone()));
             d.set(b"A".to_vec(), Object::Dict(go_to));
@@ -1295,7 +1295,7 @@ fn an_unchanged_go_to_keeps_its_destination_and_a_new_page_keeps_its_fit() {
         let mut d = doc.get(obj).as_dict().cloned().unwrap();
         d.remove(b"Dest");
         if key == "A" {
-            let mut go_to = pdfcraft_cos::Dict::new();
+            let mut go_to = folio_cos::Dict::new();
             go_to.set(b"S".to_vec(), Object::name("GoTo"));
             go_to.set(b"D".to_vec(), value);
             d.set(b"A".to_vec(), Object::Dict(go_to));
@@ -1728,7 +1728,7 @@ fn group_of_two(text: &str) -> (Document, (usize, ObjRef), (usize, ObjRef)) {
     let mut doc = fixture();
     let primary = add_annotation(&mut doc, &new(0, Shape::Rectangle { rect: [100.0, 100.0, 200.0, 200.0] }), &meta("primary")).unwrap();
     let (_, pr) = annot_ref(&mut doc, 0, primary).unwrap();
-    doc.update_dict(pr, |d| d.set(b"Contents".to_vec(), pdfcraft_cos::PdfString::text(text))).unwrap();
+    doc.update_dict(pr, |d| d.set(b"Contents".to_vec(), folio_cos::PdfString::text(text))).unwrap();
     let member = add_annotation(&mut doc, &new(0, Shape::Oval { rect: [300.0, 300.0, 350.0, 350.0] }), &meta("member")).unwrap();
     let (_, mr) = annot_ref(&mut doc, 0, member).unwrap();
     doc.update_dict(mr, |d| {
@@ -1754,7 +1754,7 @@ fn deleting_a_primary_releases_its_subordinate() {
     let listed = s.iter().find(|s| s.name.as_deref() == Some("member")).unwrap();
     assert!(listed.parent.is_none() && listed.in_reply_to.is_none() && !listed.is_group_member(), "a comment of its own: {listed:?}");
     assert!(!s.iter().any(|s| s.name.as_deref() == Some("reply")), "the primary's reply went with it");
-    let full = pdfcraft_cos::write_full(&doc, &SaveOptions { object_streams: false, ..SaveOptions::default() }).unwrap();
+    let full = folio_cos::write_full(&doc, &SaveOptions { object_streams: false, ..SaveOptions::default() }).unwrap();
     assert!(!full.windows(19).any(|w| w == b"primary secret text"), "the deleted primary's text is not in a full save");
 }
 
@@ -2052,8 +2052,8 @@ fn comments_without_appearances_get_one_for_display_only() {
     assert!(with_missing_appearances(&complete).is_none());
 }
 
-fn line_dict(coords: [f64; 4], ending: &str) -> pdfcraft_cos::Dict {
-    let mut d = pdfcraft_cos::Dict::new();
+fn line_dict(coords: [f64; 4], ending: &str) -> folio_cos::Dict {
+    let mut d = folio_cos::Dict::new();
     d.set(b"Subtype".to_vec(), Object::name("Line"));
     d.set(b"Rect".to_vec(), Object::Array([0.0, 0.0, 300.0, 300.0].into_iter().map(Object::Real).collect()));
     d.set(b"C".to_vec(), Object::Array([1.0, 0.0, 0.0].into_iter().map(Object::Real).collect()));
@@ -2064,7 +2064,7 @@ fn line_dict(coords: [f64; 4], ending: &str) -> pdfcraft_cos::Dict {
 
 #[test]
 fn malformed_optional_interior_color_does_not_hide_shape_strokes() {
-    let mut square = pdfcraft_cos::Dict::new();
+    let mut square = folio_cos::Dict::new();
     square.set(b"Subtype".to_vec(), Object::name("Square"));
     square.set(b"Rect".to_vec(), Object::Array([0.0, 0.0, 40.0, 30.0].into_iter().map(Object::Real).collect()));
     square.set(b"C".to_vec(), Object::Array([1.0, 0.0, 0.0].into_iter().map(Object::Real).collect()));
@@ -2073,7 +2073,7 @@ fn malformed_optional_interior_color_does_not_hide_shape_strokes() {
     let mut circle = square.clone();
     circle.set(b"Subtype".to_vec(), Object::name("Circle"));
 
-    let mut polygon = pdfcraft_cos::Dict::new();
+    let mut polygon = folio_cos::Dict::new();
     polygon.set(b"Subtype".to_vec(), Object::name("Polygon"));
     polygon.set(b"Rect".to_vec(), Object::Array([0.0, 0.0, 40.0, 30.0].into_iter().map(Object::Real).collect()));
     polygon.set(b"C".to_vec(), Object::Array([1.0, 0.0, 0.0].into_iter().map(Object::Real).collect()));
@@ -2082,7 +2082,7 @@ fn malformed_optional_interior_color_does_not_hide_shape_strokes() {
 
     let mut line = line_dict([0.0, 0.0, 40.0, 30.0], "None");
     line.set(b"IC".to_vec(), malformed.clone());
-    let mut polyline = pdfcraft_cos::Dict::new();
+    let mut polyline = folio_cos::Dict::new();
     polyline.set(b"Subtype".to_vec(), Object::name("PolyLine"));
     polyline.set(b"Rect".to_vec(), Object::Array([0.0, 0.0, 40.0, 30.0].into_iter().map(Object::Real).collect()));
     polyline.set(b"C".to_vec(), Object::Array([1.0, 0.0, 0.0].into_iter().map(Object::Real).collect()));
@@ -2492,7 +2492,7 @@ fn redraw_keeps_shared_annotation_appearances_and_drops_stale_alternates() {
             d.set(b"Type".to_vec(), Object::name("XObject"));
             d.set(b"Subtype".to_vec(), Object::name("Form"));
             d.set(b"BBox".to_vec(), num_array(&[0.0, 0.0, 20.0, 10.0]));
-            let r = doc.add(Object::Stream(pdfcraft_cos::Stream::from_raw(d, bytes.to_vec())));
+            let r = doc.add(Object::Stream(folio_cos::Stream::from_raw(d, bytes.to_vec())));
             entries.set(key.to_vec(), Object::Ref(r));
         }
         entries.set(b"VendorState".to_vec(), Object::name("Retained"));
@@ -2508,7 +2508,7 @@ fn redraw_keeps_shared_annotation_appearances_and_drops_stale_alternates() {
         assert_eq!(doc.resolve(source), before, "a shared AP must not change");
         for full in [false, true] {
             let bytes = if full {
-                pdfcraft_cos::write_full(&doc, &SaveOptions::default()).unwrap()
+                folio_cos::write_full(&doc, &SaveOptions::default()).unwrap()
             } else {
                 assert!(!doc.revisions().is_empty(), "incremental save needs an existing revision");
                 assert!(!doc.encryption_changed() && !doc.full_save_required(), "this edit must not require a full rewrite");
@@ -2623,7 +2623,7 @@ fn drawings_resize_by_scaling_their_strokes() {
 #[test]
 fn comment_text_the_standard_fonts_cannot_draw_is_kept_and_marked() {
     let mut doc = fixture();
-    let mark = |doc: &Document, i: usize| pdfcraft_fonts::undrawn_mark(&list(doc, 0)[i]);
+    let mark = |doc: &Document, i: usize| folio_fonts::undrawn_mark(&list(doc, 0)[i]);
     let mut boxed = new(0, Shape::TextBox { rect: [100.0, 600.0, 300.0, 650.0], font_size: 12.0 });
     boxed.contents = "签名 Ada".into();
     let t = add_annotation(&mut doc, &boxed, &meta("t")).unwrap();
@@ -2665,7 +2665,7 @@ fn comment_text_the_standard_fonts_cannot_draw_is_kept_and_marked() {
     drawn.set(b"Type".to_vec(), Object::name("XObject"));
     drawn.set(b"Subtype".to_vec(), Object::name("Form"));
     drawn.set(b"BBox".to_vec(), Object::Array([0.0, 0.0, 200.0, 30.0].iter().map(|v| Object::Real(*v)).collect()));
-    let drawn = doc.add(Object::Stream(pdfcraft_cos::Stream::from_raw(drawn, b"BT /F1 12 Tf (\x01\x02) Tj ET".to_vec())));
+    let drawn = doc.add(Object::Stream(folio_cos::Stream::from_raw(drawn, b"BT /F1 12 Tf (\x01\x02) Tj ET".to_vec())));
     let mut ap = Dict::new();
     ap.set(b"N".to_vec(), Object::Ref(drawn));
     foreign.set(b"AP".to_vec(), Object::Dict(ap));
@@ -2700,7 +2700,7 @@ fn comment_text_the_standard_fonts_cannot_draw_is_kept_and_marked() {
     assert!(shown.get(b).as_dict().unwrap().contains(b"AP"), "displayed anyway");
     assert!(!doc.get(b).as_dict().unwrap().contains(b"AP"), "the document itself is unchanged");
     set_appearance(&mut doc, b).unwrap();
-    assert_eq!(doc.get(b).as_dict().and_then(pdfcraft_fonts::undrawn_mark), Some('欢'));
+    assert_eq!(doc.get(b).as_dict().and_then(folio_fonts::undrawn_mark), Some('欢'));
     // Kept through a save.
     let doc = reopen(&doc);
     assert_eq!(text(&list(&doc, 0)[t], b"Contents"), "签名");
@@ -3588,7 +3588,7 @@ fn a_reshaped_polygon_pads_its_rect_only_for_a_drawn_cloud() {
         let i = add_annotation(&mut doc, &new(0, shape), &meta("p")).unwrap();
         let (_, r) = annot_ref(&mut doc, 0, i).unwrap();
         if let Some(intensity) = be {
-            let mut b = pdfcraft_cos::Dict::new();
+            let mut b = folio_cos::Dict::new();
             b.set(b"S".to_vec(), Object::name("C"));
             if let Some(i) = intensity {
                 b.set(b"I".to_vec(), Object::Int(i));
@@ -3615,7 +3615,7 @@ fn a_reshaped_intensity_two_cloud_stays_inside_its_rect() {
     let shape = Shape::Polygon { vertices: vec![[100.0, 100.0], [200.0, 100.0], [150.0, 200.0]], cloud: true };
     let i = add_annotation(&mut doc, &new(0, shape), &meta("p")).unwrap();
     let (_, r) = annot_ref(&mut doc, 0, i).unwrap();
-    let mut be = pdfcraft_cos::Dict::new();
+    let mut be = folio_cos::Dict::new();
     be.set(b"S".to_vec(), Object::name("C"));
     be.set(b"I".to_vec(), Object::Int(2));
     doc.update_dict(r, |d| d.set(b"BE".to_vec(), Object::Dict(be))).unwrap();
@@ -3658,7 +3658,7 @@ fn a_reshaped_polygon_has_room_for_the_border_it_is_drawn_with() {
         doc.update_dict(r, |d| {
             d.remove(b"BS");
             if border == b"BS" {
-                let mut bs = pdfcraft_cos::Dict::new();
+                let mut bs = folio_cos::Dict::new();
                 bs.set(b"W".to_vec(), width);
                 d.set(b"BS".to_vec(), Object::Dict(bs));
             } else {
@@ -3877,10 +3877,10 @@ fn new_text_is_fitted_with_the_border_the_box_is_drawn_with() {
 /// with its widths for wrapping; any other font stays Helvetica.
 #[test]
 fn free_text_da_fonts_draw_in_their_standard_face() {
-    use pdfcraft_fonts::Std14;
+    use folio_fonts::Std14;
     let width = 120.0 - 2.0 * 2.0;
     let words = "iiiiiiiiii iiiiiiiiii";
-    let lines = |face: Std14| pdfcraft_fonts::wrap_with(words, 12.0, width, |s, z| face.text_width(s, z)).len();
+    let lines = |face: Std14| folio_fonts::wrap_with(words, 12.0, width, |s, z| face.text_width(s, z)).len();
     assert_eq!((lines(Std14::Helvetica), lines(Std14::Courier)), (1, 2), "the case tells the faces apart");
     for (da, base, key, n) in [
         ("0 g /Cour 12 Tf", "Courier", "/Cour 12 Tf", 2),
@@ -3908,7 +3908,7 @@ fn thai_in_a_times_text_box_keeps_times_for_the_rest() {
     let (ap, fonts) = display_of(annot);
     assert!(!ap.contains("/Helv"), "{ap}");
     assert!(base_fonts(&fonts).contains(&"Times-Roman".to_string()), "{fonts:?}");
-    if pdfcraft_fonts::document_thai_font().is_none() {
+    if folio_fonts::document_thai_font().is_none() {
         return;
     }
     assert!(ap.contains("/PCTh1 ") && !ap.contains('?'), "the Thai is shaped: {ap}");
@@ -4091,7 +4091,7 @@ fn new_text_refits_the_box_in_its_drawn_face_and_size() {
 /// (ISO 32000-2 Table 177).
 #[test]
 fn a_colour_or_size_change_keeps_the_drawn_face() {
-    use pdfcraft_fonts::Std14;
+    use folio_fonts::Std14;
     let doc = |da: &str| {
         let annot = format!("<< /Type /Annot /Subtype /FreeText /Rect [45 500 300 700] /Contents (Hi) /DA ({da}) >>");
         document_of(&[
@@ -4396,7 +4396,7 @@ fn summaries_give_a_callouts_points_and_text_box() {
 }
 
 /// A callout whose text box can't be read (no `/RD`, a negative inset, or no box left inside
-/// `/Rect`) lists no points either, as `pdfcraft_render::inspect` does: `set_points` refuses it.
+/// `/Rect`) lists no points either, as `folio_render::inspect` does: `set_points` refuses it.
 #[test]
 fn summaries_give_no_callout_points_without_a_text_box() {
     for rd in [None, Some([-1.0, 0.0, 0.0, 0.0]), Some([0.0, 0.0, 0.0, 1000.0])] {
@@ -5147,7 +5147,7 @@ fn text_markup_whose_quads_reach_past_its_rect_is_drawn_over_them() {
 }
 
 /// The box widens over the quads the markup is drawn over, read as every `/QuadPoints` reader
-/// reads them (`pdfcraft_geom::quad_points::usable_quads`): an indirect array or entry is
+/// reads them (`folio_geom::quad_points::usable_quads`): an indirect array or entry is
 /// followed, and a malformed quad or trailing partial one is skipped while the others still widen
 /// the box, so what is drawn is not cut to `/Rect`.
 #[test]
@@ -5482,7 +5482,7 @@ fn thai_in_fill_sign_text_and_text_boxes_is_drawn_from_the_thai_face() {
         Shape::Typewriter { rect: [100.0, 700.0, 300.0, 716.0], font_size: 24.0 },
         Shape::TextBox { rect: [100.0, 400.0, 400.0, 430.0], font_size: 30.0 },
     ];
-    if pdfcraft_fonts::document_thai_font().is_none() {
+    if folio_fonts::document_thai_font().is_none() {
         for shape in shapes {
             let err = add_annotation(&mut doc, &item(shape), &meta("t")).unwrap_err();
             assert!(matches!(&err, AnnotError::Undrawable(m) if m.contains("Thai") && m.contains("CRAFT_FONTS_DIR")), "{err:?}");
@@ -5493,13 +5493,13 @@ fn thai_in_fill_sign_text_and_text_boxes_is_drawn_from_the_thai_face() {
         assert_eq!(text(&list(&doc, 0)[t], b"Contents"), "hello");
         return;
     }
-    let reach = pdfcraft_fonts::shaped_text::thai_reach;
+    let reach = folio_fonts::shaped_text::thai_reach;
     let (lo, hi) = (reach("ฎู").unwrap()[0], reach("น้ำ").unwrap()[1]);
     for (shape, size) in shapes.into_iter().zip([24.0, 30.0]) {
         let t = add_annotation(&mut doc, &item(shape), &meta("t")).unwrap();
         let doc = reopen(&doc);
         let d = &list(&doc, 0)[t];
-        assert_eq!((text(d, b"Contents").as_str(), pdfcraft_fonts::undrawn_mark(d)), (thai, None));
+        assert_eq!((text(d, b"Contents").as_str(), folio_fonts::undrawn_mark(d)), (thai, None));
         let content = ap_content(&doc, d);
         assert!(!content.contains('?') && content.contains("/PCTh1 "), "{content}");
         // The glyphs and the text they stand for are objects of the saved file.

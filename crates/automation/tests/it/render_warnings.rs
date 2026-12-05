@@ -3,7 +3,7 @@
 
 use std::path::PathBuf;
 
-use pdfcraft_automation::{Automation, Content};
+use folio_automation::{Automation, Content};
 use serde_json::{Value, json};
 
 /// The warning a colour that falls back gives, worded as `pdfcraft-cli render` prints it.
@@ -166,7 +166,7 @@ fn page_render_says_a_picture_was_left_out_for_its_jbig2_mask() {
 #[cfg(feature = "mcp")]
 #[test]
 fn mcp_page_render_carries_the_warnings_as_structured_content() {
-    use pdfcraft_automation::mcp::McpServer;
+    use folio_automation::mcp::McpServer;
     let (dir, a) = setup("mcp");
     let mut s = McpServer::new(a);
     let mut rpc = |id: u64, method: &str, params: Value| -> Value {

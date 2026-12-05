@@ -7,8 +7,8 @@ use egui::accesskit::Role;
 use egui::{Key, Modifiers};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
-use pdfcraft_render::{PageRenderer, RenderRequest, RequestKind};
-use pdfcraft_ui_egui::{CloseRequest, Dialog, OpenOutcome, PdfCraftApp};
+use folio_render::{PageRenderer, RenderRequest, RequestKind};
+use folio_ui_egui::{CloseRequest, Dialog, OpenOutcome, PdfCraftApp};
 
 use crate::gpu;
 
@@ -273,9 +273,9 @@ fn organize_hover_actions_delete_only_the_named_page_and_undo() {
 #[test]
 fn organize_local_actions_respect_document_permissions() {
     let mut h = harness(3, |app| {
-        app.apply_edit(pdfcraft_engine::Edit::Protect(pdfcraft_engine::Protection {
+        app.apply_edit(folio_engine::Edit::Protect(folio_engine::Protection {
             permissions_password: Some("owner".into()),
-            changes: pdfcraft_engine::Changes::None,
+            changes: folio_engine::Changes::None,
             ..Default::default()
         }));
         let bytes = app.session.save_bytes(app.views[0].id).unwrap();
@@ -433,9 +433,9 @@ fn organize_select_all_applies_operations_to_every_page() {
 #[test]
 fn organize_select_all_works_without_page_editing_permission() {
     let mut h = harness(3, |app| {
-        app.apply_edit(pdfcraft_engine::Edit::Protect(pdfcraft_engine::Protection {
+        app.apply_edit(folio_engine::Edit::Protect(folio_engine::Protection {
             permissions_password: Some("owner".into()),
-            changes: pdfcraft_engine::Changes::None,
+            changes: folio_engine::Changes::None,
             ..Default::default()
         }));
         let bytes = app.session.save_bytes(app.views[0].id).unwrap();
@@ -456,7 +456,7 @@ fn organize_select_all_works_without_page_editing_permission() {
     assert_eq!(h.state().views[0].selected.len(), 1);
 
     // The opener refuses zero-page PDFs, but the view method also handles empty geometry.
-    let mut empty = pdfcraft_ui_egui::canvas::DocView::new(pdfcraft_engine::DocId(0), &Default::default(), Default::default());
+    let mut empty = folio_ui_egui::canvas::DocView::new(folio_engine::DocId(0), &Default::default(), Default::default());
     empty.organize = true;
     assert!(!empty.select_all());
     assert!(empty.selected.is_empty());
@@ -533,7 +533,7 @@ fn save_writes_an_incremental_update_and_clears_dirty() {
     h.get_by_label("saved.pdf"); // the tab takes the new name, no edited marker
     // What was written is what the app now shows.
     assert_eq!(h.state().session.get(h.state().views[0].id).unwrap().bytes.as_slice(), saved.as_slice());
-    let reopened = pdfcraft_render::inspect(std::sync::Arc::new(saved), None).unwrap();
+    let reopened = folio_render::inspect(std::sync::Arc::new(saved), None).unwrap();
     assert_eq!(reopened.pages[2].rotation, 270);
     let _ = std::fs::remove_file(out);
 }
@@ -548,7 +548,7 @@ fn save_as_to_a_new_file_drops_earlier_revisions() {
     h.get_by_label("Delete page 2").click();
     h.run_steps(3);
     h.state_mut().save_override = Some(out.to_string_lossy().into_owned());
-    assert!(h.state_mut().save_active(pdfcraft_ui_egui::SaveTarget::As));
+    assert!(h.state_mut().save_active(folio_ui_egui::SaveTarget::As));
     let saved = std::fs::read(&out).expect("file written");
     let count = |needle: &[u8]| saved.windows(needle.len()).filter(|w| *w == needle).count();
     assert_eq!(count(b"%%EOF"), 1, "one revision only");
@@ -592,7 +592,7 @@ fn closing_a_dirty_tab_can_save_first() {
     h.get_by_label("Save").click();
     h.run_steps(3);
     assert!(h.state().views.is_empty());
-    let saved = pdfcraft_render::inspect(std::sync::Arc::new(std::fs::read(&out).unwrap()), None).unwrap();
+    let saved = folio_render::inspect(std::sync::Arc::new(std::fs::read(&out).unwrap()), None).unwrap();
     assert_eq!(saved.pages[0].rotation, 90);
     let _ = std::fs::remove_file(out);
 }
@@ -630,7 +630,7 @@ fn the_save_prompt_answers_to_the_keyboard() {
     h.key_press(Key::Enter);
     h.run_steps(3);
     assert!(h.state().views.is_empty(), "Enter saves and closes");
-    let saved = pdfcraft_render::inspect(std::sync::Arc::new(std::fs::read(&out).unwrap()), None).unwrap();
+    let saved = folio_render::inspect(std::sync::Arc::new(std::fs::read(&out).unwrap()), None).unwrap();
     assert_eq!(saved.pages[0].rotation, 90);
     let _ = std::fs::remove_file(out);
 }
@@ -777,7 +777,7 @@ fn quitting_with_unsaved_changes_asks_for_each_document() {
     for tab in 0..2 {
         h.state_mut().active = Some(tab);
         h.state_mut().views[tab].select_pages(&[0]);
-        h.state_mut().apply_edit(pdfcraft_engine::Edit::RotatePages { pages: vec![0], degrees: 90 });
+        h.state_mut().apply_edit(folio_engine::Edit::RotatePages { pages: vec![0], degrees: 90 });
     }
     h.state_mut().close_request = Some(CloseRequest::Quit);
     h.run_steps(3);
@@ -815,7 +815,7 @@ fn a_save_prompt_opened_in_the_background_asks_for_attention_until_the_user_retu
     use egui::UserAttentionType::{Critical, Reset};
     let mut h = harness(2, |_| {});
     h.state_mut().views[0].select_pages(&[0]);
-    h.state_mut().apply_edit(pdfcraft_engine::Edit::RotatePages { pages: vec![0], degrees: 90 });
+    h.state_mut().apply_edit(folio_engine::Edit::RotatePages { pages: vec![0], degrees: 90 });
     h.input_mut().focused = false;
     close_window(&mut h);
     assert_eq!(attention_over(&mut h, 4), [Critical], "asked once, when the prompt opened");
@@ -915,7 +915,7 @@ fn quitting_with_unsaved_changes_still_remembers_every_file() {
     for tab in 0..2 {
         h.state_mut().active = Some(tab);
         h.state_mut().views[tab].select_pages(&[0]);
-        h.state_mut().apply_edit(pdfcraft_engine::Edit::RotatePages { pages: vec![0], degrees: 90 });
+        h.state_mut().apply_edit(folio_engine::Edit::RotatePages { pages: vec![0], degrees: 90 });
     }
     h.state_mut().active = Some(1);
     h.state_mut().close_request = Some(CloseRequest::Quit);
@@ -1206,7 +1206,7 @@ fn custom_properties_are_added_in_the_custom_tab_as_one_undoable_step() {
 fn custom_properties_are_changed_and_deleted_in_the_custom_tab() {
     let mut h = harness(1, |app| {
         for (key, value) in [("Project", "Apollo"), ("Revision", "4")] {
-            assert!(app.apply_edit(pdfcraft_engine::Edit::SetInfo { key: key.into(), value: value.into() }));
+            assert!(app.apply_edit(folio_engine::Edit::SetInfo { key: key.into(), value: value.into() }));
         }
         app.set_option("dialog", "custom").unwrap();
     });
@@ -1233,7 +1233,7 @@ fn custom_properties_are_changed_and_deleted_in_the_custom_tab() {
 #[test]
 fn the_custom_tab_refuses_names_a_custom_property_cannot_have() {
     let mut h = harness(1, |app| {
-        assert!(app.apply_edit(pdfcraft_engine::Edit::SetInfo { key: "Project".into(), value: "Apollo".into() }));
+        assert!(app.apply_edit(folio_engine::Edit::SetInfo { key: "Project".into(), value: "Apollo".into() }));
         app.set_option("dialog", "custom").unwrap();
     });
     type_into(&mut h, "Value:", "x");
@@ -1369,7 +1369,7 @@ fn add_stops_at_the_256_custom_properties_the_tab_lists() {
 #[test]
 fn edit_menu_names_the_step_to_undo() {
     let mut h = harness(2, |app| {
-        app.apply_edit(pdfcraft_engine::Edit::RotatePages { pages: vec![0], degrees: 90 });
+        app.apply_edit(folio_engine::Edit::RotatePages { pages: vec![0], degrees: 90 });
     });
     support::open_menu(&mut h, "Edit");
     support::menu_row(&h, "Undo Rotate page").click();
@@ -1420,7 +1420,7 @@ fn form_pdf_pages(name: &str, pages: usize) -> Vec<u8> {
 fn combine_list_warns_that_colliding_field_names_will_be_renamed() {
     let mut h = harness(1, |app| {
         app.set_option("combine-view", "list").unwrap();
-        app.use_files(pdfcraft_ui_egui::FilePurpose::Combine, vec![("one.pdf".into(), form_pdf("Text1")), ("two.pdf".into(), form_pdf("Text1"))]);
+        app.use_files(folio_ui_egui::FilePurpose::Combine, vec![("one.pdf".into(), form_pdf("Text1")), ("two.pdf".into(), form_pdf("Text1"))]);
     });
     h.run_steps(3);
     h.get_by_label_contains("will be renamed");
@@ -1433,7 +1433,7 @@ fn combine_list_warns_that_colliding_field_names_will_be_renamed() {
 fn combine_list_does_not_warn_that_a_split_file_collides_with_itself() {
     let mut h = harness(1, |app| {
         app.set_option("combine-view", "list").unwrap();
-        app.use_files(pdfcraft_ui_egui::FilePurpose::Combine, vec![("one.pdf".into(), form_pdf_pages("Text1", 2))]);
+        app.use_files(folio_ui_egui::FilePurpose::Combine, vec![("one.pdf".into(), form_pdf_pages("Text1", 2))]);
     });
     h.run_steps(3);
     // one.pdf in two parts — pages 1 and 2, sharing a group, as moving its pages apart leaves it.
@@ -1475,7 +1475,7 @@ fn texts_of(app: &PdfCraftApp, tab: usize) -> Vec<String> {
 #[test]
 fn combining_files_opens_a_new_unsaved_tab() {
     let mut h = harness(1, |app| {
-        app.use_files(pdfcraft_ui_egui::FilePurpose::Combine, vec![("one.pdf".into(), fixture(2)), ("two.pdf".into(), fixture(1))]);
+        app.use_files(folio_ui_egui::FilePurpose::Combine, vec![("one.pdf".into(), fixture(2)), ("two.pdf".into(), fixture(1))]);
     });
     h.run_steps(3);
     h.get_by_label("Combine").click();
@@ -1495,7 +1495,7 @@ fn combining_files_opens_a_new_unsaved_tab() {
 fn combine_files_takes_chosen_pages_in_the_order_listed() {
     let mut h = harness(1, |app| {
         app.set_option("combine-view", "list").unwrap();
-        app.use_files(pdfcraft_ui_egui::FilePurpose::Combine, vec![("one.pdf".into(), fixture(3)), ("two.pdf".into(), fixture(2))]);
+        app.use_files(folio_ui_egui::FilePurpose::Combine, vec![("one.pdf".into(), fixture(3)), ("two.pdf".into(), fixture(2))]);
     });
     h.run_steps(3);
     h.get_by_label_contains("Files are combined from top to bottom");
@@ -1547,7 +1547,7 @@ fn combine_files_opens_in_its_own_tab() {
 #[test]
 fn closing_the_combine_tab_forgets_its_list() {
     let mut h = harness(1, |app| {
-        app.use_files(pdfcraft_ui_egui::FilePurpose::Combine, vec![("one.pdf".into(), fixture(1))]);
+        app.use_files(folio_ui_egui::FilePurpose::Combine, vec![("one.pdf".into(), fixture(1))]);
     });
     h.run_steps(3);
     assert!(h.state().combine_showing());
@@ -1563,7 +1563,7 @@ fn combine_lists_size_and_warns_before_combining() {
     let mut h = harness(1, |app| {
         app.set_option("combine-view", "list").unwrap();
         app.use_files(
-            pdfcraft_ui_egui::FilePurpose::Combine,
+            folio_ui_egui::FilePurpose::Combine,
             vec![
                 ("one.pdf".into(), fixture(3)),
                 ("locked.pdf".into(), protected("", "owner", -1 ^ 1024 ^ 8)),
@@ -1591,7 +1591,7 @@ fn combine_lists_size_and_warns_before_combining() {
 #[test]
 fn a_bad_range_stops_combine_until_fixed() {
     let mut h = harness(1, |app| {
-        app.use_files(pdfcraft_ui_egui::FilePurpose::Combine, vec![("one.pdf".into(), fixture(3)), ("two.pdf".into(), fixture(2))]);
+        app.use_files(folio_ui_egui::FilePurpose::Combine, vec![("one.pdf".into(), fixture(3)), ("two.pdf".into(), fixture(2))]);
     });
     h.run_steps(3);
     h.get_by_label_contains("2 files · 5 pages");
@@ -1609,7 +1609,7 @@ fn a_bad_range_stops_combine_until_fixed() {
 fn alt_arrows_move_the_selected_file() {
     let mut h = harness(1, |app| {
         app.use_files(
-            pdfcraft_ui_egui::FilePurpose::Combine,
+            folio_ui_egui::FilePurpose::Combine,
             vec![("a.pdf".into(), fixture(1)), ("b.pdf".into(), fixture(1)), ("c.pdf".into(), fixture(1))],
         );
     });
@@ -1632,7 +1632,7 @@ fn combine_of(names: &[(&str, usize)]) -> Harness<'static, PdfCraftApp> {
     let files: Vec<(String, Vec<u8>)> = names.iter().map(|(n, p)| (n.to_string(), fixture(*p))).collect();
     let mut h = harness(1, move |app| {
         app.set_option("combine-view", "list").unwrap();
-        app.use_files(pdfcraft_ui_egui::FilePurpose::Combine, files);
+        app.use_files(folio_ui_egui::FilePurpose::Combine, files);
     });
     h.run_steps(3);
     h
@@ -1730,7 +1730,7 @@ fn protected_files_that_can_be_combined_are_flagged() {
     let mut h = harness(1, |app| {
         app.set_option("combine-view", "list").unwrap();
         app.use_files(
-            pdfcraft_ui_egui::FilePurpose::Combine,
+            folio_ui_egui::FilePurpose::Combine,
             vec![("one.pdf".into(), fixture(1)), ("no-print.pdf".into(), protected("", "owner", -1 ^ 4))],
         );
     });
@@ -1758,7 +1758,7 @@ fn the_whole_heading_sorts_and_dragging_it_moves_the_column() {
     let size = h.get_by_label("Size").rect().center();
     let name = h.get_by_label("File name, sorted ascending").rect();
     drag(&mut h, size, egui::pos2(name.left() + 10.0, name.center().y));
-    use pdfcraft_ui_egui::SortKey::*;
+    use folio_ui_egui::SortKey::*;
     assert_eq!(h.state().combine_columns.order, [Size, Name, Pages, Modified, Warnings]);
     assert_eq!(combine_names(&h), ["a.pdf", "b.pdf"], "moving a column doesn't sort");
     let (size, name) = (h.get_by_label("Size").rect(), h.get_by_label("File name, sorted ascending").rect());
@@ -1773,7 +1773,7 @@ fn columns_resize_and_the_layout_is_kept_in_the_settings() {
     let edge = egui::pos2(size.right() + 2.0, size.center().y);
     drag(&mut h, edge, edge + egui::vec2(60.0, 0.0));
     let widths = h.state().combine_columns.widths.expect("a resized column keeps its width");
-    let size_index = pdfcraft_ui_egui::SortKey::Size as usize;
+    let size_index = folio_ui_egui::SortKey::Size as usize;
     assert!(widths[size_index] > 120.0, "{widths:?}");
     let saved = h.state().persist();
     let mut fresh = PdfCraftApp::new();
@@ -1823,7 +1823,7 @@ fn images_and_text_files_join_the_combine_list_as_pdfs() {
     image::RgbImage::from_pixel(40, 20, image::Rgb([90, 120, 200])).write_to(&mut png, image::ImageFormat::Png).unwrap();
     let mut h = combine_of(&[("one.pdf", 2)]);
     h.state_mut()
-        .use_files(pdfcraft_ui_egui::FilePurpose::Combine, vec![("scan.png".into(), png.into_inner()), ("notes.txt".into(), b"Some notes".to_vec())]);
+        .use_files(folio_ui_egui::FilePurpose::Combine, vec![("scan.png".into(), png.into_inner()), ("notes.txt".into(), b"Some notes".to_vec())]);
     h.run_steps(3);
     assert_eq!(combine_names(&h), ["one.pdf", "scan.png", "notes.txt"]);
     let draft = &h.state().combine_draft;
@@ -1840,7 +1840,7 @@ fn images_and_text_files_join_the_combine_list_as_pdfs() {
 fn files_that_cannot_be_read_are_listed_and_left_out_once_the_user_agrees() {
     let mut h = combine_of(&[("one.pdf", 2)]);
     let bad = vec![("broken.jpg".to_string(), b"\xff\xd8\xff\xe0 not a JPEG".to_vec()), ("archive.zip".to_string(), b"PK\x03\x04".to_vec())];
-    h.state_mut().use_files(pdfcraft_ui_egui::FilePurpose::Combine, bad);
+    h.state_mut().use_files(folio_ui_egui::FilePurpose::Combine, bad);
     h.run_steps(3);
     assert_eq!(combine_names(&h), ["one.pdf", "broken.jpg", "archive.zip"]);
     for f in &h.state().combine_draft[1..] {
@@ -1851,7 +1851,7 @@ fn files_that_cannot_be_read_are_listed_and_left_out_once_the_user_agrees() {
     h.get_by_label_contains("this file type can't be converted");
     // One readable file is not enough to combine.
     assert!(h.get_by_label("Combine").accesskit_node().is_disabled());
-    h.state_mut().use_files(pdfcraft_ui_egui::FilePurpose::Combine, vec![("two.pdf".into(), fixture(1))]);
+    h.state_mut().use_files(folio_ui_egui::FilePurpose::Combine, vec![("two.pdf".into(), fixture(1))]);
     h.run_steps(3);
     assert!(!h.get_by_label("Combine").accesskit_node().is_disabled());
     // Combine asks first, naming the files left out; Cancel leaves everything as it was.
@@ -1885,7 +1885,7 @@ fn type_password(h: &mut Harness<'static, PdfCraftApp>, password: &str) {
 #[test]
 fn a_password_protected_file_is_unlocked_with_its_password_and_combined() {
     let mut h = combine_of(&[("one.pdf", 1)]);
-    h.state_mut().use_files(pdfcraft_ui_egui::FilePurpose::Combine, vec![("secret.pdf".into(), protected("pw", "owner", -1))]);
+    h.state_mut().use_files(folio_ui_egui::FilePurpose::Combine, vec![("secret.pdf".into(), protected("pw", "owner", -1))]);
     h.run_steps(3);
     h.get_by_label("Password-protected");
     assert!(h.get_by_label("Combine").accesskit_node().is_disabled());
@@ -1917,7 +1917,7 @@ fn a_password_protected_file_is_unlocked_with_its_password_and_combined() {
 fn one_password_unlocks_several_selected_files_and_undo_locks_them_again() {
     let mut h = combine_of(&[("one.pdf", 1)]);
     h.state_mut().use_files(
-        pdfcraft_ui_egui::FilePurpose::Combine,
+        folio_ui_egui::FilePurpose::Combine,
         vec![
             ("a.pdf".into(), protected("same", "o1", -1)),
             ("b.pdf".into(), protected("same", "o2", -1)),
@@ -1943,11 +1943,11 @@ fn one_password_unlocks_several_selected_files_and_undo_locks_them_again() {
 fn a_file_that_opens_but_forbids_combining_takes_the_permissions_password() {
     let mut h = combine_of(&[("one.pdf", 1)]);
     // Opens with "pw"; only the owner may assemble pages.
-    h.state_mut().use_files(pdfcraft_ui_egui::FilePurpose::Combine, vec![("both.pdf".into(), protected("pw", "owner", -1 ^ 1024 ^ 8))]);
+    h.state_mut().use_files(folio_ui_egui::FilePurpose::Combine, vec![("both.pdf".into(), protected("pw", "owner", -1 ^ 1024 ^ 8))]);
     h.run_steps(3);
     assert!(h.state_mut().combine_unlock_rows(&[1], "pw"));
     h.run_steps(2);
-    assert_eq!(h.state().combine_draft[1].lock, Some(pdfcraft_ui_egui::CombineLock::Permissions));
+    assert_eq!(h.state().combine_draft[1].lock, Some(folio_ui_egui::CombineLock::Permissions));
     h.get_by_label_contains("Enter the permissions password");
     h.get_all_by_label("Unlock…").last().unwrap().click();
     h.run_steps(3);
@@ -1962,10 +1962,8 @@ fn an_rc4_file_unlocks_with_its_owner_password_too() {
     // The engine reads RC4 files with their owner password; the inspector may not, and the
     // engine's answer is the one that counts.
     let mut h = combine_of(&[("one.pdf", 1)]);
-    h.state_mut().use_files(
-        pdfcraft_ui_egui::FilePurpose::Combine,
-        vec![("rc4.pdf".into(), protected_with(pdfcraft_cos::Algorithm::Rc4_128, "user", "boss", -1))],
-    );
+    h.state_mut()
+        .use_files(folio_ui_egui::FilePurpose::Combine, vec![("rc4.pdf".into(), protected_with(folio_cos::Algorithm::Rc4_128, "user", "boss", -1))]);
     h.run_steps(3);
     assert!(h.state_mut().combine_unlock_rows(&[1], "boss"));
     let f = &h.state().combine_draft[1];
@@ -2067,7 +2065,7 @@ fn replace_pages_from_pages_panel_context_menu() {
     let other = dir.join("other.pdf");
     std::fs::write(&other, fixture(5)).unwrap();
 
-    let mut h = harness(4, |app| app.right = Some(pdfcraft_ui_egui::RightPanel::Pages));
+    let mut h = harness(4, |app| app.right = Some(folio_ui_egui::RightPanel::Pages));
     h.state_mut().pick_override = Some(vec![other.to_string_lossy().into_owned()]);
     let thumb = h.get_all_by_label("Page 2").max_by(|a, b| a.rect().left().total_cmp(&b.rect().left())).unwrap();
     thumb.click_button(egui::PointerButton::Secondary);
@@ -2091,7 +2089,7 @@ fn inserting_a_file_goes_after_the_selection_and_undoes() {
     let mut h = organize(2);
     h.get_by_label("Page 1").click();
     h.run_steps(2);
-    h.state_mut().use_files(pdfcraft_ui_egui::FilePurpose::InsertPages, vec![("extra.pdf".into(), fixture(2))]);
+    h.state_mut().use_files(folio_ui_egui::FilePurpose::InsertPages, vec![("extra.pdf".into(), fixture(2))]);
     h.run_steps(3);
     assert_eq!(texts_of(h.state(), 0), ["Page 1", "Page 1", "Page 2", "Page 2"]);
     h.key_press_modifiers(Modifiers::COMMAND, Key::Z);
@@ -2136,7 +2134,7 @@ fn plus_between_pages_inserts_picked_files_there_in_order() {
     assert_eq!(texts_of(h.state(), 0), ["a note", "Page 1", "a note", "Page 2", "Page 3", "a note"]);
     // A file that can't be converted changes nothing.
     let before = texts_of(h.state(), 0);
-    h.state_mut().use_files(pdfcraft_ui_egui::FilePurpose::InsertPages, vec![("archive.zip".into(), b"PK\x03\x04".to_vec())]);
+    h.state_mut().use_files(folio_ui_egui::FilePurpose::InsertPages, vec![("archive.zip".into(), b"PK\x03\x04".to_vec())]);
     h.run_steps(2);
     assert_eq!(texts_of(h.state(), 0), before);
 }
@@ -2223,7 +2221,7 @@ fn panel_thumb_rect(h: &Harness<'static, PdfCraftApp>, label: &str) -> egui::Rec
 
 #[test]
 fn files_dropped_on_the_pages_panel_are_inserted_there() {
-    let mut h = harness(3, |app| app.right = Some(pdfcraft_ui_egui::RightPanel::Pages));
+    let mut h = harness(3, |app| app.right = Some(folio_ui_egui::RightPanel::Pages));
     // The top half of page 2's thumbnail: between pages 1 and 2.
     let thumb = panel_thumb_rect(&h, "Page 2");
     h.hover_at(thumb.center() - egui::vec2(0.0, thumb.height() * 0.25));
@@ -2235,7 +2233,7 @@ fn files_dropped_on_the_pages_panel_are_inserted_there() {
     assert_eq!(texts_of(h.state(), 0), ["Page 1", "Page 1", "Page 2", "a note", "Page 2", "Page 3"]);
     assert_eq!(picked(&h), [1, 2, 3], "the inserted pages are selected");
     // The bottom half of the last thumbnail: the end.
-    let mut h = harness(2, |app| app.right = Some(pdfcraft_ui_egui::RightPanel::Pages));
+    let mut h = harness(2, |app| app.right = Some(folio_ui_egui::RightPanel::Pages));
     let last = panel_thumb_rect(&h, "Page 2");
     h.hover_at(last.center() + egui::vec2(0.0, last.height() * 0.25));
     h.run_steps(2);
@@ -2247,7 +2245,7 @@ fn files_dropped_on_the_pages_panel_are_inserted_there() {
 
 #[test]
 fn files_dropped_beside_the_pages_panel_still_open_as_documents() {
-    let mut h = harness(2, |app| app.right = Some(pdfcraft_ui_egui::RightPanel::Pages));
+    let mut h = harness(2, |app| app.right = Some(folio_ui_egui::RightPanel::Pages));
     // Over the page view, not the panel.
     let thumb = panel_thumb_rect(&h, "Page 1");
     h.hover_at(egui::pos2(thumb.left() - 300.0, thumb.center().y));
@@ -2442,7 +2440,7 @@ fn split_dialog_writes_one_file_per_part() {
     names.sort();
     assert_eq!(names, ["doc (page 1).pdf", "doc (page 2).pdf", "doc (page 3).pdf"]);
     for name in names {
-        let info = pdfcraft_render::inspect(std::sync::Arc::new(std::fs::read(dir.join(name)).unwrap()), None).unwrap();
+        let info = folio_render::inspect(std::sync::Arc::new(std::fs::read(dir.join(name)).unwrap()), None).unwrap();
         assert_eq!(info.pages.len(), 1);
     }
     let _ = std::fs::remove_dir_all(dir);
@@ -2456,16 +2454,9 @@ fn split_at_bookmarks_with_equal_titles_keeps_every_part() {
     let mut h = organize(3);
     h.state_mut().export_dir_override = Some(dir.to_string_lossy().into_owned());
     for (index, title) in [(0, "Same"), (1, "Same"), (2, "same")] {
-        h.state_mut().apply_edit(pdfcraft_engine::Edit::AddBookmark {
-            parent: vec![],
-            index,
-            title: title.into(),
-            page: index,
-            left: None,
-            top: None,
-        });
+        h.state_mut().apply_edit(folio_engine::Edit::AddBookmark { parent: vec![], index, title: title.into(), page: index, left: None, top: None });
     }
-    h.state_mut().split_draft.mode = pdfcraft_ui_egui::SplitMode::Bookmarks;
+    h.state_mut().split_draft.mode = folio_ui_egui::SplitMode::Bookmarks;
     h.state_mut().run_command("page.split");
     h.run_steps(3);
     h.get_by_label_contains("Creates 3 files from 3 pages");
@@ -2485,7 +2476,7 @@ fn split_before_selected_pages() {
     let mut h = organize(4);
     h.state_mut().export_dir_override = Some(dir.to_string_lossy().into_owned());
     h.state_mut().views[0].select_pages(&[2]);
-    h.state_mut().split_draft.mode = pdfcraft_ui_egui::SplitMode::Selection;
+    h.state_mut().split_draft.mode = folio_ui_egui::SplitMode::Selection;
     h.state_mut().run_command("page.split");
     h.run_steps(3);
     h.get_by_label_contains("Creates 2 files from 4 pages");
@@ -2508,8 +2499,8 @@ fn split_from_organize_grid_context_menu() {
     h.run_steps(2);
     h.get_all_by_label("Split document…").last().unwrap().click();
     h.run_steps(3);
-    assert_eq!(h.state().dialog, Some(pdfcraft_ui_egui::Dialog::Split));
-    assert_eq!(h.state().split_draft.mode, pdfcraft_ui_egui::SplitMode::Selection);
+    assert_eq!(h.state().dialog, Some(folio_ui_egui::Dialog::Split));
+    assert_eq!(h.state().split_draft.mode, folio_ui_egui::SplitMode::Selection);
     h.get_by_label_contains("Creates 2 files from 4 pages");
     h.get_all_by_label("Split").last().unwrap().click();
     h.run_steps(3);
@@ -2521,20 +2512,20 @@ fn split_from_organize_grid_context_menu() {
 
 #[test]
 fn split_from_pages_panel_context_menu() {
-    let mut h = harness(4, |app| app.right = Some(pdfcraft_ui_egui::RightPanel::Pages));
+    let mut h = harness(4, |app| app.right = Some(folio_ui_egui::RightPanel::Pages));
     let thumb = h.get_all_by_label("Page 3").max_by(|a, b| a.rect().left().total_cmp(&b.rect().left())).unwrap();
     thumb.click_button(egui::PointerButton::Secondary);
     h.run_steps(2);
     h.get_all_by_label("Split document…").last().unwrap().click();
     h.run_steps(3);
-    assert_eq!(h.state().dialog, Some(pdfcraft_ui_egui::Dialog::Split));
-    assert_eq!(h.state().split_draft.mode, pdfcraft_ui_egui::SplitMode::Selection);
+    assert_eq!(h.state().dialog, Some(folio_ui_egui::Dialog::Split));
+    assert_eq!(h.state().split_draft.mode, folio_ui_egui::SplitMode::Selection);
     h.get_by_label_contains("Creates 2 files from 4 pages");
 }
 
 #[test]
 fn split_from_pages_panel_context_menu_on_current_page_without_selection() {
-    let mut h = harness(4, |app| app.right = Some(pdfcraft_ui_egui::RightPanel::Pages));
+    let mut h = harness(4, |app| app.right = Some(folio_ui_egui::RightPanel::Pages));
     // Navigate to Page 2 (0-indexed 1) so it is current, but keep selected empty
     h.state_mut().views[0].go_to_page(1);
     h.state_mut().views[0].selected.clear();
@@ -2546,26 +2537,26 @@ fn split_from_pages_panel_context_menu_on_current_page_without_selection() {
     h.run_steps(2);
     h.get_all_by_label("Split document…").last().unwrap().click();
     h.run_steps(3);
-    assert_eq!(h.state().dialog, Some(pdfcraft_ui_egui::Dialog::Split));
-    assert_eq!(h.state().split_draft.mode, pdfcraft_ui_egui::SplitMode::Selection);
+    assert_eq!(h.state().dialog, Some(folio_ui_egui::Dialog::Split));
+    assert_eq!(h.state().split_draft.mode, folio_ui_egui::SplitMode::Selection);
     h.get_by_label_contains("Creates 2 files from 4 pages");
 }
 
 #[test]
 fn split_from_pages_panel_context_menu_on_page_one_falls_back_to_pages() {
-    let mut h = harness(4, |app| app.right = Some(pdfcraft_ui_egui::RightPanel::Pages));
+    let mut h = harness(4, |app| app.right = Some(folio_ui_egui::RightPanel::Pages));
     let thumb = h.get_all_by_label("Page 1").max_by(|a, b| a.rect().left().total_cmp(&b.rect().left())).unwrap();
     thumb.click_button(egui::PointerButton::Secondary);
     h.run_steps(2);
     h.get_all_by_label("Split document…").last().unwrap().click();
     h.run_steps(3);
-    assert_eq!(h.state().dialog, Some(pdfcraft_ui_egui::Dialog::Split));
-    assert_eq!(h.state().split_draft.mode, pdfcraft_ui_egui::SplitMode::Pages);
+    assert_eq!(h.state().dialog, Some(folio_ui_egui::Dialog::Split));
+    assert_eq!(h.state().split_draft.mode, folio_ui_egui::SplitMode::Pages);
 }
 
 #[test]
 fn split_from_pages_panel_context_menu_with_multi_selection() {
-    let mut h = harness(4, |app| app.right = Some(pdfcraft_ui_egui::RightPanel::Pages));
+    let mut h = harness(4, |app| app.right = Some(folio_ui_egui::RightPanel::Pages));
     // Select pages 2 and 4 (indices 1 and 3)
     h.state_mut().views[0].select_pages(&[1, 3]);
     h.run_steps(2);
@@ -2574,25 +2565,25 @@ fn split_from_pages_panel_context_menu_with_multi_selection() {
     h.run_steps(2);
     h.get_all_by_label("Split document…").last().unwrap().click();
     h.run_steps(3);
-    assert_eq!(h.state().dialog, Some(pdfcraft_ui_egui::Dialog::Split));
-    assert_eq!(h.state().split_draft.mode, pdfcraft_ui_egui::SplitMode::Selection);
+    assert_eq!(h.state().dialog, Some(folio_ui_egui::Dialog::Split));
+    assert_eq!(h.state().split_draft.mode, folio_ui_egui::SplitMode::Selection);
     h.get_by_label_contains("Creates 3 files from 4 pages");
 }
 
 // ── Encrypted documents ───────────────────────────────────────────────────────────────────────
 
 fn protected(user: &str, owner: &str, permissions: i32) -> Vec<u8> {
-    protected_with(pdfcraft_cos::Algorithm::Aes256, user, owner, permissions)
+    protected_with(folio_cos::Algorithm::Aes256, user, owner, permissions)
 }
 
-fn protected_with(algorithm: pdfcraft_cos::Algorithm, user: &str, owner: &str, permissions: i32) -> Vec<u8> {
+fn protected_with(algorithm: folio_cos::Algorithm, user: &str, owner: &str, permissions: i32) -> Vec<u8> {
     encrypted(fixture(2), algorithm, user, owner, permissions)
 }
 
 /// `bytes` rewritten encrypted.
-pub(crate) fn encrypted(bytes: Vec<u8>, algorithm: pdfcraft_cos::Algorithm, user: &str, owner: &str, permissions: i32) -> Vec<u8> {
-    let mut doc = pdfcraft_cos::Document::open(std::sync::Arc::new(bytes)).unwrap();
-    doc.set_encryption_legacy(&pdfcraft_cos::NewEncryption {
+pub(crate) fn encrypted(bytes: Vec<u8>, algorithm: folio_cos::Algorithm, user: &str, owner: &str, permissions: i32) -> Vec<u8> {
+    let mut doc = folio_cos::Document::open(std::sync::Arc::new(bytes)).unwrap();
+    doc.set_encryption_legacy(&folio_cos::NewEncryption {
         algorithm,
         user_password: user,
         owner_password: owner,
@@ -2601,12 +2592,12 @@ pub(crate) fn encrypted(bytes: Vec<u8>, algorithm: pdfcraft_cos::Algorithm, user
         seed: [4; 32],
     })
     .unwrap();
-    pdfcraft_cos::write_full(&doc, &Default::default()).unwrap()
+    folio_cos::write_full(&doc, &Default::default()).unwrap()
 }
 
 #[test]
 fn launch_display_override_survives_password_retry_without_changing_defaults() {
-    use pdfcraft_ui_egui::canvas::PageLayout;
+    use folio_ui_egui::canvas::PageLayout;
     use std::io::Write as _;
     let nonce = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
     let path = temp_path(&format!("startup-layout-{nonce}.pdf"));
@@ -2639,7 +2630,7 @@ fn asynchronous_launch_display_explicit_layout_survives_retries_and_cancel() {
 }
 
 fn asynchronous_launch_display(explicit: bool) {
-    use pdfcraft_ui_egui::canvas::PageLayout;
+    use folio_ui_egui::canvas::PageLayout;
     fn wait(h: &mut Harness<'static, PdfCraftApp>, stage: &str, ready: impl Fn(&PdfCraftApp) -> bool) {
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
         while !ready(h.state()) {
@@ -2702,7 +2693,7 @@ fn asynchronous_launch_display(explicit: bool) {
 
 #[test]
 fn canceling_launch_display_override_does_not_affect_later_documents() {
-    use pdfcraft_ui_egui::canvas::PageLayout;
+    use folio_ui_egui::canvas::PageLayout;
     use std::io::Write as _;
     let nonce = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
     let path = temp_path(&format!("startup-cancel-layout-{nonce}.pdf"));
@@ -3050,7 +3041,7 @@ fn remove_security_asks_for_the_permissions_password_first() {
 #[test]
 fn a_secured_form_shows_its_form_notice_and_its_security() {
     // Changing and assembling withheld, filling allowed (as government forms are often set).
-    let bytes = encrypted(include_bytes!("../data/form.pdf").to_vec(), pdfcraft_cos::Algorithm::Aes256, "", "owner", -1036);
+    let bytes = encrypted(include_bytes!("../data/form.pdf").to_vec(), folio_cos::Algorithm::Aes256, "", "owner", -1036);
     let mut h = Harness::builder().with_size(egui::vec2(1600.0, 900.0)).build_eframe(move |_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
@@ -3269,7 +3260,7 @@ fn extract_options_and_rotate_pages_dialog() {
     h.state_mut().views[0].select_pages(&[1, 2]);
     h.state_mut().run_command("page.extract");
     h.run_steps(2);
-    h.state_mut().extract_draft = pdfcraft_ui_egui::ExtractDraft { separate: true, delete: true, ..Default::default() };
+    h.state_mut().extract_draft = folio_ui_egui::ExtractDraft { separate: true, delete: true, ..Default::default() };
     h.get_all_by_label("Extract").last().unwrap().click();
     h.run_steps(3);
     let mut names: Vec<String> = std::fs::read_dir(&dir).unwrap().map(|e| e.unwrap().file_name().to_string_lossy().into_owned()).collect();
@@ -3281,7 +3272,7 @@ fn extract_options_and_rotate_pages_dialog() {
     h.state_mut().run_command("page.rotate_dialog");
     h.run_steps(2);
     h.state_mut().rotate_draft.which = 0;
-    h.state_mut().rotate_draft.parity = pdfcraft_engine::PageParity::Odd;
+    h.state_mut().rotate_draft.parity = folio_engine::PageParity::Odd;
     h.get_by_label("OK").click();
     h.run_steps(3);
     let s = h.state();
@@ -3500,7 +3491,7 @@ fn clicking_existing_text_selects_its_source_font_style() {
     h.drop_at(serif);
     h.run_steps(3);
     let ed = h.state().views[0].line_editor.clone().expect("serif editor opens");
-    assert_eq!(ed.look.family, pdfcraft_engine::FontFamily::Times);
+    assert_eq!(ed.look.family, folio_engine::FontFamily::Times);
     assert!(ed.look.bold && ed.look.italic, "source style: {:?}", ed.look);
 
     h.key_press(egui::Key::Escape);
@@ -3513,7 +3504,7 @@ fn clicking_existing_text_selects_its_source_font_style() {
     h.drop_at(mono);
     h.run_steps(3);
     let ed = h.state().views[0].line_editor.clone().expect("mono editor opens");
-    assert_eq!(ed.look.family, pdfcraft_engine::FontFamily::Courier);
+    assert_eq!(ed.look.family, folio_engine::FontFamily::Courier);
     assert!(!ed.look.bold && ed.look.italic, "source style: {:?}", ed.look);
 }
 
@@ -3694,7 +3685,7 @@ fn a_quick_click_into_another_paragraph_keeps_both_in_place() {
         s.session.get(s.views[0].id).unwrap().text_blocks(0)
     };
     blocks.sort_by(|a, b| b.rect[1].total_cmp(&a.rect[1]));
-    let screen = |b: &pdfcraft_engine::TextBlock| {
+    let screen = |b: &folio_engine::TextBlock| {
         egui::Rect::from_min_max(
             egui::pos2(page.left() + b.rect[0] as f32 * k, page.top() + (300.0 - b.rect[3] as f32) * k),
             egui::pos2(page.left() + b.rect[2] as f32 * k, page.top() + (300.0 - b.rect[1] as f32) * k),
@@ -3755,7 +3746,7 @@ fn switching_straight_to_another_box_applies_the_open_paragraph() {
     };
     blocks.sort_by(|a, b| b.rect[1].partial_cmp(&a.rect[1]).unwrap_or(std::cmp::Ordering::Equal));
     assert_eq!(blocks.iter().map(|b| b.text.as_str()).collect::<Vec<_>>(), ["Top", "Bottom"], "two editable boxes");
-    let center = |b: &pdfcraft_engine::TextBlock| {
+    let center = |b: &folio_engine::TextBlock| {
         egui::pos2(r.left() + ((b.rect[0] + b.rect[2]) / 2.0) as f32 * k, r.top() + (300.0 - (b.rect[1] + b.rect[3]) / 2.0) as f32 * k)
     };
     // Open the top box and type into it.
@@ -3943,7 +3934,7 @@ fn two_boxes_animated() -> (Harness<'static, PdfCraftApp>, [egui::Rect; 2]) {
         s.session.get(s.views[0].id).unwrap().text_blocks(0)
     };
     blocks.sort_by(|a, b| b.rect[1].partial_cmp(&a.rect[1]).unwrap_or(std::cmp::Ordering::Equal));
-    let on_screen = |b: &pdfcraft_engine::TextBlock| {
+    let on_screen = |b: &folio_engine::TextBlock| {
         egui::Rect::from_min_max(
             egui::pos2(r.left() + b.rect[0] as f32 * k, r.top() + (300.0 - b.rect[3] as f32) * k),
             egui::pos2(r.left() + b.rect[2] as f32 * k, r.top() + (300.0 - b.rect[1] as f32) * k),
@@ -4232,7 +4223,7 @@ fn editing_existing_text_in_place() {
 /// Under the Edit tab, opens the line "Page 1" (at (20, 150) on a 200 × 300 page, 24 pt) in the
 /// paragraph editor and retypes it as "Chapter One", leaving the editor open.
 fn edit_tab_with_an_open_paragraph(h: &mut Harness<'static, PdfCraftApp>) {
-    use pdfcraft_ui_egui::{Mode, QuickTool};
+    use folio_ui_egui::{Mode, QuickTool};
     support::outside_menus(h, "Edit").click();
     h.run_steps(3);
     assert_eq!((h.state().mode, h.state().quick_tool), (Mode::Edit, QuickTool::EditText));
@@ -4258,7 +4249,7 @@ fn open_the_first_line(h: &mut Harness<'static, PdfCraftApp>) {
 /// Edit was left with the paragraph [`edit_tab_with_an_open_paragraph`] opened: Edit text & images
 /// is put down, and the paragraph's edit is applied instead of its editor staying open over the page.
 fn assert_edit_text_put_down_and_the_paragraph_applied(s: &PdfCraftApp) {
-    assert_eq!(s.quick_tool, pdfcraft_ui_egui::QuickTool::Select, "Edit text & images is put down");
+    assert_eq!(s.quick_tool, folio_ui_egui::QuickTool::Select, "Edit text & images is put down");
     assert!(s.views[0].line_editor.is_none(), "no paragraph editor is left open");
     let doc = s.session.get(s.views[0].id).unwrap();
     assert_eq!(doc.can_undo(), Some("Edit text"), "the open paragraph's edit is applied");
@@ -4275,7 +4266,7 @@ fn the_read_mode_command_applies_an_open_paragraph_and_puts_edit_text_down() {
     edit_tab_with_an_open_paragraph(&mut h);
     assert!(h.state_mut().execute("view.read_mode"));
     h.run_steps(3);
-    assert_eq!(h.state().mode, pdfcraft_ui_egui::Mode::Read);
+    assert_eq!(h.state().mode, folio_ui_egui::Mode::Read);
     assert_edit_text_put_down_and_the_paragraph_applied(h.state());
 }
 
@@ -4285,7 +4276,7 @@ fn the_read_mode_command_applies_an_open_paragraph_and_puts_edit_text_down() {
 /// staying open, under All tools.
 #[test]
 fn the_edit_panel_back_arrow_applies_an_open_paragraph_and_puts_edit_text_down() {
-    use pdfcraft_ui_egui::{LeftPanel, Mode, QuickTool};
+    use folio_ui_egui::{LeftPanel, Mode, QuickTool};
     let mut h = harness(1, |_| {});
     // All tools ▸ Edit a PDF ▸ Edit text & images: the Edit panel, under All tools.
     assert!(h.state_mut().execute("edit.edit_text"));
@@ -4301,7 +4292,7 @@ fn the_edit_panel_back_arrow_applies_an_open_paragraph_and_puts_edit_text_down()
 /// Organize pages, opened under the Edit tab, leaves Edit the same way through its own back arrow.
 #[test]
 fn the_organize_back_arrow_applies_an_open_paragraph_and_puts_edit_text_down() {
-    use pdfcraft_ui_egui::{LeftPanel, Mode};
+    use folio_ui_egui::{LeftPanel, Mode};
     let mut h = harness(1, |_| {});
     edit_tab_with_an_open_paragraph(&mut h);
     // What the Edit panel's Organize pages row runs.
@@ -4396,7 +4387,7 @@ fn text_tool_mixed_style_row_grows_in_the_editor_and_saved_pdf() {
     assert_eq!(doc.text_blocks(0)[0].editor_text, replacement);
     assert_eq!(doc.text_blocks(0)[0].rows.len(), 1);
     let bytes = state.session.save_bytes(state.views[0].id).unwrap();
-    let mut reopened = pdfcraft_engine::Session::new();
+    let mut reopened = folio_engine::Session::new();
     let id = reopened.open("again.pdf", None, bytes, None).unwrap();
     assert_eq!(reopened.get(id).unwrap().text_blocks(0)[0].rows.len(), 1);
 }
@@ -4480,7 +4471,7 @@ fn add_text_places_a_box_on_a_picture_and_beside_a_paragraph() {
         app
     });
     h.run_steps(4);
-    h.state_mut().quick_tool = pdfcraft_ui_egui::QuickTool::AddText;
+    h.state_mut().quick_tool = folio_ui_egui::QuickTool::AddText;
     h.run_steps(2);
     let c = h.state().views[0].page_screen_rect(0).expect("on screen").center();
     h.hover_at(c);
@@ -4490,7 +4481,7 @@ fn add_text_places_a_box_on_a_picture_and_beside_a_paragraph() {
     assert!(h.state().views[0].content.draft.is_some(), "a click on the picture starts a text box");
 
     let mut h = harness(2, |_| {});
-    h.state_mut().quick_tool = pdfcraft_ui_egui::QuickTool::AddText;
+    h.state_mut().quick_tool = folio_ui_egui::QuickTool::AddText;
     h.run_steps(2);
     let id = h.state().views[0].id;
     let block = h.state().session.get(id).unwrap().text_blocks(0)[0].clone();
@@ -4509,7 +4500,7 @@ fn add_text_places_a_box_on_a_picture_and_beside_a_paragraph() {
 #[test]
 fn add_text_opens_a_paragraph_from_just_inside_its_edge() {
     let mut h = harness(2, |_| {});
-    h.state_mut().quick_tool = pdfcraft_ui_egui::QuickTool::AddText;
+    h.state_mut().quick_tool = folio_ui_egui::QuickTool::AddText;
     h.run_steps(2);
     let id = h.state().views[0].id;
     let block = h.state().session.get(id).unwrap().text_blocks(0)[0].clone();
@@ -4532,7 +4523,7 @@ fn add_text_opens_a_paragraph_from_just_inside_its_edge() {
 #[test]
 fn add_text_finishes_a_paragraph_drag_that_leaves_its_box() {
     let mut h = harness(2, |_| {});
-    h.state_mut().quick_tool = pdfcraft_ui_egui::QuickTool::AddText;
+    h.state_mut().quick_tool = folio_ui_egui::QuickTool::AddText;
     h.run_steps(2);
     let id = h.state().views[0].id;
     let before = h.state().session.get(id).unwrap().text_blocks(0)[0].rect;
@@ -4575,10 +4566,10 @@ fn dragging_the_rotate_knob_turns_a_page_image() {
     let full = h.state().session.get(id).unwrap().page_images(0)[0].rect;
     let (qw, qh) = ((full[2] - full[0]) / 4.0, (full[3] - full[1]) / 4.0);
     let (mx, my) = ((full[0] + full[2]) / 2.0, (full[1] + full[3]) / 2.0);
-    h.state_mut().apply_edit(pdfcraft_engine::Edit::EditPageImage {
+    h.state_mut().apply_edit(folio_engine::Edit::EditPageImage {
         page: 0,
         index: 0,
-        change: pdfcraft_engine::ImageEdit::Move([mx - qw, my - qh, mx + qw, my + qh]),
+        change: folio_engine::ImageEdit::Move([mx - qw, my - qh, mx + qw, my + qh]),
     });
     h.run_steps(4);
     let before = h.state().session.get(id).unwrap().page_images(0)[0].rect;
@@ -4633,15 +4624,15 @@ fn dragging_rotate_knob_on_already_rotated_image_applies_delta_only() {
     let full = h.state().session.get(id).unwrap().page_images(0)[0].rect;
     let (qw, qh) = ((full[2] - full[0]) / 4.0, (full[3] - full[1]) / 4.0);
     let (mx, my) = ((full[0] + full[2]) / 2.0, (full[1] + full[3]) / 2.0);
-    h.state_mut().apply_edit(pdfcraft_engine::Edit::EditPageImage {
+    h.state_mut().apply_edit(folio_engine::Edit::EditPageImage {
         page: 0,
         index: 0,
-        change: pdfcraft_engine::ImageEdit::Move([mx - qw, my - qh, mx + qw, my + qh]),
+        change: folio_engine::ImageEdit::Move([mx - qw, my - qh, mx + qw, my + qh]),
     });
     h.run_steps(4);
 
     // Rotate the image by 45° clockwise initially
-    h.state_mut().apply_edit(pdfcraft_engine::Edit::EditPageImage { page: 0, index: 0, change: pdfcraft_engine::ImageEdit::RotateBy(45.0) });
+    h.state_mut().apply_edit(folio_engine::Edit::EditPageImage { page: 0, index: 0, change: folio_engine::ImageEdit::RotateBy(45.0) });
     h.run_steps(4);
 
     assert!(h.state_mut().execute("edit.edit_text"));
@@ -4662,7 +4653,7 @@ fn dragging_rotate_knob_on_already_rotated_image_applies_delta_only() {
     let initial_matrix = initial_img.matrix;
     let xf = h.state().views[0].page_xform(0).expect("page 0 xform");
     let doc_info = &h.state().session.get(id).unwrap().info;
-    let obb = pdfcraft_ui_egui::canvas::ImageObb::from_matrix(initial_matrix, &xf, doc_info, 0);
+    let obb = folio_ui_egui::canvas::ImageObb::from_matrix(initial_matrix, &xf, doc_info, 0);
     let knob = obb.s_rot;
     let center = obb.screen_center;
     let radius = (knob - center).length();
@@ -4695,9 +4686,9 @@ fn dragging_rotate_knob_on_already_rotated_image_applies_delta_only() {
 
 #[test]
 fn editing_existing_form_artwork_on_the_page() {
-    use pdfcraft_cos::{Dict, Document, Object, SaveOptions, Stream, write_incremental};
+    use folio_cos::{Dict, Document, Object, SaveOptions, Stream, write_incremental};
     let mut doc = Document::open(std::sync::Arc::new(fixture(1))).unwrap();
-    let page = pdfcraft_model::pages(&doc)[0].clone();
+    let page = folio_model::pages(&doc)[0].clone();
     let mut form = Dict::new();
     form.set(b"Subtype".to_vec(), Object::name("Form"));
     form.set(b"BBox".to_vec(), Object::Array([0, 0, 200, 300].map(Object::Int).to_vec()));
@@ -4830,7 +4821,7 @@ fn image_right_click_context_menu_items_and_actions() {
 fn default_page_context_menu_when_not_in_edit_mode() {
     let mut h = harness(1, |_| {});
     h.run_steps(4);
-    assert_eq!(h.state().quick_tool, pdfcraft_ui_egui::QuickTool::Select);
+    assert_eq!(h.state().quick_tool, folio_ui_egui::QuickTool::Select);
 
     let r = h.state().views[0].page_screen_rect(0).expect("on screen");
     let c = r.center();
@@ -4862,7 +4853,7 @@ fn default_page_context_menu_when_not_in_edit_mode() {
     // Clicking "Edit this PDF" enters edit mode
     h.get_by_label("Edit this PDF").click();
     h.run_steps(2);
-    assert_eq!(h.state().quick_tool, pdfcraft_ui_egui::QuickTool::EditText);
+    assert_eq!(h.state().quick_tool, folio_ui_egui::QuickTool::EditText);
 }
 
 #[test]
@@ -4875,7 +4866,7 @@ fn page_context_menu_items_disabled_on_protected_pdf() {
         app
     });
     h.run_steps(4);
-    assert_eq!(h.state().quick_tool, pdfcraft_ui_egui::QuickTool::Select);
+    assert_eq!(h.state().quick_tool, folio_ui_egui::QuickTool::Select);
 
     let doc_id = h.state().views[0].id;
     let doc = h.state().session.get(doc_id).unwrap();
@@ -4985,11 +4976,11 @@ fn tiny_image_crop_handle_drag_does_not_panic() {
     h.run_steps(2);
 
     // Enter crop mode on image 0 with small dimensions (5.0 x 5.0)
-    h.state_mut().views[0].image_selection = Some(pdfcraft_ui_egui::ImageSelection {
+    h.state_mut().views[0].image_selection = Some(folio_ui_egui::ImageSelection {
         page: 0,
         index: 0,
         drag: None,
-        crop: Some(pdfcraft_ui_egui::CropMode::new([100.0, 100.0, 105.0, 105.0])),
+        crop: Some(folio_ui_egui::CropMode::new([100.0, 100.0, 105.0, 105.0])),
         turning: false,
         settled: None,
     });
@@ -5116,8 +5107,8 @@ fn the_format_panel_toggles_superscript_and_subscript_on_selection() {
 
     // Subscript toggle in added text:
     h.state_mut().views[0].line_editor = None;
-    h.state_mut().quick_tool = pdfcraft_ui_egui::QuickTool::AddText;
-    let draft = pdfcraft_ui_egui::TextDraft {
+    h.state_mut().quick_tool = folio_ui_egui::QuickTool::AddText;
+    let draft = folio_ui_egui::TextDraft {
         page: 0,
         index: None,
         rect: [20.0, 20.0, 120.0, 40.0],
@@ -5186,8 +5177,8 @@ fn the_format_panel_takes_any_scale_and_character_spacing() {
     // Saved and reopened, the paragraph is as wide as the engine draws it with those values.
     let bytes = h.state().session.save_bytes(id).unwrap();
     h.state_mut().open_bytes("reference.pdf", None, fixture(1)).expect("opens");
-    let style = pdfcraft_engine::BlockStyle { scale: Some(250.0), char_spacing: Some(-2.0), ..Default::default() };
-    assert!(h.state_mut().apply_edit(pdfcraft_engine::Edit::EditTextBlock { page: 0, block: 0, text: "Page 1".into(), style }));
+    let style = folio_engine::BlockStyle { scale: Some(250.0), char_spacing: Some(-2.0), ..Default::default() };
+    assert!(h.state_mut().apply_edit(folio_engine::Edit::EditTextBlock { page: 0, block: 0, text: "Page 1".into(), style }));
     h.state_mut().open_bytes("saved.pdf", None, bytes.as_ref().clone()).expect("the saved file opens");
     h.run_steps(3);
     let (reference, saved) = (width(&h, 1), width(&h, 2));
@@ -5227,7 +5218,7 @@ fn typed_small_coloured_text_size_survives_save_and_reopen() {
         assert!(line.color[2] > line.color[0], "the small text stays blue: {line:?}");
     }
     let saved = h.state().session.save_bytes(id).unwrap();
-    let mut reopened = pdfcraft_engine::Session::new();
+    let mut reopened = folio_engine::Session::new();
     let rid = reopened.open("small-blue.pdf", None, saved, None).unwrap();
     assert_eq!(reopened.get(rid).unwrap().text_lines(0), lines);
 }
@@ -5258,7 +5249,7 @@ fn selected_text_formatting_keeps_the_rest_of_the_paragraph_and_reopens() {
     assert!(lines.iter().any(|l| l.text == "1" && l.base_font == "Helvetica-Bold"), "{lines:?}");
     assert!(lines.iter().any(|l| l.text.trim_end() == "Page" && l.base_font == "Helvetica"));
     let saved = h.state_mut().session.save_bytes(id).unwrap();
-    let mut reopen = pdfcraft_engine::Session::new();
+    let mut reopen = folio_engine::Session::new();
     let rid = reopen.open("saved.pdf", None, saved, None).unwrap();
     assert_eq!(reopen.get(rid).unwrap().text_lines(0), lines);
 }
@@ -5327,7 +5318,7 @@ fn click_at(h: &mut Harness<'static, PdfCraftApp>, at: egui::Pos2) {
 fn set_crop_box(h: &mut Harness<'static, PdfCraftApp>, r: egui::Rect) {
     let view = &h.state().views[0];
     let page = &h.state().session.get(view.id).unwrap().info.pages[0];
-    let xf = pdfcraft_ui_egui::canvas::PageXform { rect: view.page_screen_rect(0).unwrap(), rot: view.rotation, pw: page.width, ph: page.height };
+    let xf = folio_ui_egui::canvas::PageXform { rect: view.page_screen_rect(0).unwrap(), rot: view.rotation, pw: page.width, ph: page.height };
     let (a, b) = (xf.screen_to_view(r.min), xf.screen_to_view(r.max));
     let (u, v) = (page.view_to_user(a.0, a.1), page.view_to_user(b.0, b.1));
     let keep = [u[0].min(v[0]), u[1].min(v[1]), u[0].max(v[0]), u[1].max(v[1])].map(f64::from);
@@ -5342,9 +5333,9 @@ fn press(h: &mut Harness<'static, PdfCraftApp>, modifiers: Modifiers, key: Key) 
 /// A two-page document whose first page draws one picture (a Form XObject), open in Edit text
 /// & images with the picture selected.
 fn selected_figure() -> Harness<'static, PdfCraftApp> {
-    use pdfcraft_cos::{Dict, Document, Object, SaveOptions, Stream, write_incremental};
+    use folio_cos::{Dict, Document, Object, SaveOptions, Stream, write_incremental};
     let mut doc = Document::open(std::sync::Arc::new(fixture(2))).unwrap();
-    let page = pdfcraft_model::pages(&doc)[0].clone();
+    let page = folio_model::pages(&doc)[0].clone();
     let mut form = Dict::new();
     form.set(b"Subtype".to_vec(), Object::name("Form"));
     form.set(b"BBox".to_vec(), Object::Array([0, 0, 200, 300].map(Object::Int).to_vec()));
@@ -5498,7 +5489,7 @@ fn paragraph_edges_and_frames_are_caught_without_aiming_for_the_hairline() {
 /// the Edit tab does, rather than dropping what was typed (review on #4605).
 #[test]
 fn another_tool_from_edit_a_pdf_applies_the_open_paragraph() {
-    use pdfcraft_ui_egui::{Mode, QuickTool};
+    use folio_ui_egui::{Mode, QuickTool};
     let mut h = harness(1, |_| {});
     h.state_mut().set_option("tool", "edit").unwrap();
     h.run_steps(2);
@@ -5529,7 +5520,7 @@ fn an_open_paragraph_moves_by_its_frame_and_by_the_arrow_keys() {
     let k = r.width() / 200.0;
     let screen = |x: f64, y: f64| egui::pos2(r.left() + x as f32 * k, r.top() + (300.0 - y as f32) * k);
     // Just above the paragraph's frame: on the frame, off its text.
-    let frame = |b: &pdfcraft_engine::TextBlock| screen((b.rect[0] + b.rect[2]) / 2.0, b.rect[3]) - egui::vec2(0.0, 4.0);
+    let frame = |b: &folio_engine::TextBlock| screen((b.rect[0] + b.rect[2]) / 2.0, b.rect[3]) - egui::vec2(0.0, 4.0);
     let near = |a: f64, b: f64| (a - b).abs() < 0.01;
 
     let before = block(&h);
@@ -5613,9 +5604,9 @@ fn an_open_paragraphs_frame_takes_the_box_beside_its_text() {
 /// Contributor-original text, with an off-origin CropBox. Keep the moving paragraph last in
 /// source order so an ordinary hit picks it again when two independent boxes fully overlap.
 fn paragraph_drag_fixture(content: &str, rotation: i64, unit: i64) -> Vec<u8> {
-    use pdfcraft_cos::{Dict, Document, Object, Stream};
+    use folio_cos::{Dict, Document, Object, Stream};
     let mut doc = Document::open(std::sync::Arc::new(fixture(1))).unwrap();
-    let page = pdfcraft_model::pages(&doc)[0].obj;
+    let page = folio_model::pages(&doc)[0].obj;
     let contents = doc.add(Object::Stream(Stream::flate(Dict::new(), content.as_bytes())));
     doc.update_dict(page, |d| {
         d.set(b"Contents".to_vec(), Object::Ref(contents));
@@ -5625,13 +5616,13 @@ fn paragraph_drag_fixture(content: &str, rotation: i64, unit: i64) -> Vec<u8> {
         d.set(b"UserUnit".to_vec(), Object::Int(unit));
     })
     .unwrap();
-    pdfcraft_cos::write_incremental(&doc, &Default::default()).unwrap()
+    folio_cos::write_incremental(&doc, &Default::default()).unwrap()
 }
 
 fn paragraph_drag_harness(bytes: Vec<u8>, view_rotation: u16) -> Harness<'static, PdfCraftApp> {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 1100.0)).build_eframe(move |_cc| {
         let mut app = PdfCraftApp::new();
-        app.session = pdfcraft_engine::Session::new().with_clock(|| 1_700_000_000);
+        app.session = folio_engine::Session::new().with_clock(|| 1_700_000_000);
         app.set_option("language", "en").unwrap();
         app.open_bytes("paragraphs.pdf", None, bytes).unwrap();
         app.set_option("zoom", "75").unwrap();
@@ -5643,7 +5634,7 @@ fn paragraph_drag_harness(bytes: Vec<u8>, view_rotation: u16) -> Harness<'static
     h
 }
 
-fn dragged_paragraphs(h: &Harness<'static, PdfCraftApp>) -> Vec<pdfcraft_engine::TextBlock> {
+fn dragged_paragraphs(h: &Harness<'static, PdfCraftApp>) -> Vec<folio_engine::TextBlock> {
     let app = h.state();
     app.session.get(app.views[0].id).unwrap().text_blocks(0)
 }
@@ -5655,7 +5646,7 @@ fn paragraph_drag_points(h: &Harness<'static, PdfCraftApp>, text: &str, offset: 
     let view = &app.views[0];
     let doc = app.session.get(view.id).unwrap();
     let b = doc.text_blocks(0).into_iter().rfind(|b| b.text == text).unwrap();
-    let xf = pdfcraft_ui_egui::canvas::PageXform {
+    let xf = folio_ui_egui::canvas::PageXform {
         rect: view.page_screen_rect(0).unwrap(),
         rot: view.rotation,
         pw: doc.info.pages[0].width,
@@ -5680,7 +5671,7 @@ fn drag_paragraph(h: &mut Harness<'static, PdfCraftApp>, text: &str, offset: [f6
     );
 }
 
-fn assert_dragged_paragraphs(actual: &[pdfcraft_engine::TextBlock], expected: &[pdfcraft_engine::TextBlock]) {
+fn assert_dragged_paragraphs(actual: &[folio_engine::TextBlock], expected: &[folio_engine::TextBlock]) {
     assert_eq!(actual.len(), expected.len(), "independent paragraphs must survive");
     // Source order is itself an invariant, including when text and geometry are identical.
     for (a, e) in actual.iter().zip(expected) {
@@ -5694,8 +5685,8 @@ fn assert_dragged_paragraphs(actual: &[pdfcraft_engine::TextBlock], expected: &[
 /// text layer. These synthetic fixtures contain each literal exactly once per source draw.
 fn paragraph_drag_content(h: &Harness<'static, PdfCraftApp>) -> String {
     let app = h.state();
-    let doc = pdfcraft_cos::Document::open(app.session.get(app.views[0].id).unwrap().bytes.clone()).unwrap();
-    let page = pdfcraft_model::pages(&doc)[0].clone();
+    let doc = folio_cos::Document::open(app.session.get(app.views[0].id).unwrap().bytes.clone()).unwrap();
+    let page = folio_model::pages(&doc)[0].clone();
     let contents = doc.resolve(page.dict.get(b"Contents").unwrap());
     let pieces = match contents.as_array() {
         Some(a) => a.clone(),
@@ -5704,7 +5695,7 @@ fn paragraph_drag_content(h: &Harness<'static, PdfCraftApp>) -> String {
     let mut bytes = Vec::new();
     for piece in pieces {
         let object = doc.resolve(&piece);
-        let pdfcraft_cos::Object::Stream(stream) = object.as_ref() else { panic!("fixture content must be a stream") };
+        let folio_cos::Object::Stream(stream) = object.as_ref() else { panic!("fixture content must be a stream") };
         bytes.extend(stream.decoded().unwrap());
     }
     String::from_utf8(bytes).unwrap()
@@ -5899,9 +5890,9 @@ fn check_added_text_drag(panel_open: bool) {
         .session
         .apply(
             id,
-            pdfcraft_engine::Edit::AddText {
+            folio_engine::Edit::AddText {
                 page: 0,
-                text: pdfcraft_engine::AddedText { text: "Added note".into(), rect: [100.0, 330.0, 230.0, 354.0], ..Default::default() },
+                text: folio_engine::AddedText { text: "Added note".into(), rect: [100.0, 330.0, 230.0, 354.0], ..Default::default() },
             },
         )
         .unwrap();
@@ -6007,10 +5998,7 @@ fn an_ordinary_paragraph_drag_cannot_reuse_an_index_after_an_edit() {
     h.run_steps(2);
     assert!(h.state().views[0].block_drag.is_some());
     let id = h.state().views[0].id;
-    h.state_mut()
-        .session
-        .apply(id, pdfcraft_engine::Edit::EditTextBlock { page: 0, block: 0, text: String::new(), style: Default::default() })
-        .unwrap();
+    h.state_mut().session.apply(id, folio_engine::Edit::EditTextBlock { page: 0, block: 0, text: String::new(), style: Default::default() }).unwrap();
     let after_edit = dragged_paragraphs(&h);
     assert_eq!(after_edit.len(), 2, "the surviving paragraphs get different indexes");
     assert_eq!(after_edit[1].text, "Keep here", "the old target index now names an unrelated paragraph");
@@ -6054,7 +6042,7 @@ fn a_quick_flick_on_either_edge_rewraps_the_paragraph() {
     let near = |a: f64, b: f64| (a - b).abs() < 1.5;
     // Grab edges near the box's top: a rewrapped box reaches the window's bottom, where the
     // tool's toast sits over the page and takes the press.
-    let grip_y = |b: &pdfcraft_engine::TextBlock| b.rect[3] - 6.0;
+    let grip_y = |b: &folio_engine::TextBlock| b.rect[3] - 6.0;
     // Narrow "Page 1" from its right edge to about 45 pt: it rewraps onto two lines.
     let b = block(&h);
     let edge = screen(b.rect[2], grip_y(&b)) + egui::vec2(2.0, 0.0);
@@ -6115,7 +6103,7 @@ fn a_paragraph_rewraps_from_the_outer_half_of_its_edge_handles() {
     assert!(h.state().views[0].line_editor.is_none());
     // Saved and reopened, the paragraph keeps its new width.
     let saved = h.state_mut().session.save_bytes(id).unwrap();
-    let mut reopen = pdfcraft_engine::Session::new();
+    let mut reopen = folio_engine::Session::new();
     let rid = reopen.open("saved.pdf", None, saved, None).unwrap();
     assert!(near(reopen.get(rid).unwrap().text_blocks(0)[0].rect, narrowed.rect));
     // Undo gives the old width back, redo the new one.
@@ -6230,8 +6218,8 @@ fn print_shortcut_offers_the_pages_picked_in_the_pages_panel() {
     assert_eq!(picked(&h), [1, 3]);
     h.key_press_modifiers(Modifiers::COMMAND, Key::P);
     h.run_steps(3);
-    assert_eq!(h.state().dialog, Some(pdfcraft_ui_egui::Dialog::Print));
-    assert_eq!(h.state().print_draft.which, pdfcraft_ui_egui::PrintWhich::Selected);
+    assert_eq!(h.state().dialog, Some(folio_ui_egui::Dialog::Print));
+    assert_eq!(h.state().print_draft.which, folio_ui_egui::PrintWhich::Selected);
     assert_eq!(h.state().print_draft.selected, [1, 3]);
     h.get_by_label("Selected pages (2)");
     h.get_by_label("Sheet 1 of 2");
@@ -6239,7 +6227,7 @@ fn print_shortcut_offers_the_pages_picked_in_the_pages_panel() {
 
 #[test]
 fn dragging_pages_panel_thumbnails_reorders_pages() {
-    let mut h = harness(4, |app| app.right = Some(pdfcraft_ui_egui::RightPanel::Pages));
+    let mut h = harness(4, |app| app.right = Some(folio_ui_egui::RightPanel::Pages));
     let before = page_texts(h.state());
     // The Pages panel is on the right; the document view may label its pages too.
     let thumb = |h: &Harness<'static, PdfCraftApp>, label: &str| {
@@ -6260,7 +6248,7 @@ fn dragging_pages_panel_thumbnails_reorders_pages() {
 #[test]
 fn resized_pages_panel_thumbnails_reorder_multiple_pages_and_undo() {
     let mut h = harness(4, |app| {
-        app.right = Some(pdfcraft_ui_egui::RightPanel::Pages);
+        app.right = Some(folio_ui_egui::RightPanel::Pages);
         app.set_option("thumbnail-zoom", "50").unwrap();
     });
     let before = page_texts(h.state());
@@ -6281,7 +6269,7 @@ fn resized_pages_panel_thumbnails_reorder_multiple_pages_and_undo() {
 
 #[test]
 fn a_thumbnail_drag_that_ends_off_the_panel_or_outlives_the_pages_is_dropped() {
-    let mut h = harness(4, |app| app.right = Some(pdfcraft_ui_egui::RightPanel::Pages));
+    let mut h = harness(4, |app| app.right = Some(folio_ui_egui::RightPanel::Pages));
     let before = page_texts(h.state());
     // A drag left over (the panel closed mid-drag, the button released elsewhere) moves nothing.
     h.state_mut().views[0].panel_drag = Some(vec![2]);
@@ -6621,7 +6609,7 @@ fn private_document_regions_open_as_one_editor() {
     h.run_steps(4);
     assert!(h.state_mut().execute("edit.edit_text"));
     h.run_steps(2);
-    h.state_mut().views[0].fit = pdfcraft_ui_egui::canvas::Fit::Page;
+    h.state_mut().views[0].fit = folio_ui_egui::canvas::Fit::Page;
     assert!(h.state_mut().execute("view.layout.single"));
     h.run_steps(3);
     let page_count = h.state().session.get(h.state().views[0].id).unwrap().info.pages.len();
@@ -6706,7 +6694,7 @@ fn private_document_regions_open_as_one_editor() {
 
 #[test]
 fn inline_editor_preserves_source_font_and_previews_live_bounds() {
-    use pdfcraft_cos::{Dict, Document, Object, Stream, write_incremental};
+    use folio_cos::{Dict, Document, Object, Stream, write_incremental};
     use skrifa::MetadataProvider as _;
     let _gpu = gpu();
     let mut cos = Document::open(std::sync::Arc::new(source_font_fixture_with_text(
@@ -6742,7 +6730,7 @@ fn inline_editor_preserves_source_font_and_previews_live_bounds() {
         ),
     );
     font.set(b"FontDescriptor".to_vec(), Object::Dict(descriptor));
-    cos.update_dict(pdfcraft_cos::ObjRef::new(3, 0), |d| *d = font).unwrap();
+    cos.update_dict(folio_cos::ObjRef::new(3, 0), |d| *d = font).unwrap();
     let bytes = write_incremental(&cos, &Default::default()).unwrap();
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |_cc| {
         let mut app = PdfCraftApp::new();
@@ -6830,7 +6818,7 @@ fn inline_editor_preserves_source_font_and_previews_live_bounds() {
     assert!(dirty(&h));
     assert_eq!(h.state().session.get(id).unwrap().text_blocks(0)[0].rect, measured);
     let bytes = h.state().session.save_bytes(id).unwrap();
-    let mut reopened = pdfcraft_engine::Session::new();
+    let mut reopened = folio_engine::Session::new();
     let reopened_id = reopened.open("again.pdf", None, bytes, None).unwrap();
     assert_eq!(reopened.get(reopened_id).unwrap().text_blocks(0)[0].rect, measured);
     h.key_press_modifiers(Modifiers::COMMAND, Key::Z);
@@ -6853,7 +6841,7 @@ fn clipped_artwork_with_labels_drawn(own_clip: bool) -> Vec<u8> {
 
 /// [`fixture`]'s two pages, each drawn by `content`, with a one-pixel picture as `/Im0`.
 fn artwork_drawn(content: &[u8]) -> Vec<u8> {
-    use pdfcraft_cos::{Dict, Document, Object, Stream, write_incremental};
+    use folio_cos::{Dict, Document, Object, Stream, write_incremental};
     let mut doc = Document::open(std::sync::Arc::new(fixture(2))).unwrap();
     let mut image = Dict::new();
     image.set(b"Type".to_vec(), Object::name("XObject"));
@@ -6863,7 +6851,7 @@ fn artwork_drawn(content: &[u8]) -> Vec<u8> {
     image.set(b"BitsPerComponent".to_vec(), Object::Int(8));
     image.set(b"ColorSpace".to_vec(), Object::name("DeviceRGB"));
     let image = doc.add(Object::Stream(Stream::flate(image, &[220, 235, 245])));
-    for page in pdfcraft_model::pages(&doc) {
+    for page in folio_model::pages(&doc) {
         let contents = doc.add(Object::Stream(Stream::flate(Dict::new(), content)));
         let mut resources = doc.resolve(page.dict.get(b"Resources").unwrap()).as_dict().unwrap().clone();
         let mut xo = Dict::new();
@@ -6888,7 +6876,7 @@ fn cropped_images_do_not_intercept_text_and_stay_inside_each_page() {
     });
     h.run_steps(4);
     assert!(h.state_mut().execute("edit.edit_text"));
-    h.state_mut().views[0].fit = pdfcraft_ui_egui::canvas::Fit::Page;
+    h.state_mut().views[0].fit = folio_ui_egui::canvas::Fit::Page;
     assert!(h.state_mut().execute("view.layout.single"));
     h.run_steps(3);
     for page in 0..2 {
@@ -6939,7 +6927,7 @@ fn cropped_image_corner_resize_keeps_opposite_corner_and_scales_crop() {
     });
     h.run_steps(4);
     assert!(h.state_mut().execute("edit.edit_text"));
-    h.state_mut().views[0].fit = pdfcraft_ui_egui::canvas::Fit::Page;
+    h.state_mut().views[0].fit = folio_ui_egui::canvas::Fit::Page;
     assert!(h.state_mut().execute("view.layout.single"));
     h.run_steps(3);
     let page = h.state().views[0].page_screen_rect(0).unwrap();
@@ -6953,7 +6941,7 @@ fn cropped_image_corner_resize_keeps_opposite_corner_and_scales_crop() {
     h.run_steps(3);
     let id = h.state().views[0].id;
     assert!(h.state().views[0].image_selection.is_some());
-    let text = |doc: &pdfcraft_engine::Document| {
+    let text = |doc: &folio_engine::Document| {
         doc.text_lines(0).into_iter().map(|l| (l.text.clone(), l.rect, l.font.clone(), l.size, l.color, l.baseline())).collect::<Vec<_>>()
     };
     let original_text = text(h.state().session.get(id).unwrap());
@@ -6991,7 +6979,7 @@ fn cropped_image_corner_resize_keeps_opposite_corner_and_scales_crop() {
         assert_eq!(text(h.state().session.get(id).unwrap()), original_text, "image resizing leaves captions in place");
     }
     let saved = h.state().session.save_bytes(id).unwrap();
-    let mut reopened = pdfcraft_engine::Session::new();
+    let mut reopened = folio_engine::Session::new();
     let re = reopened.open("again.pdf", None, saved, None).unwrap();
     assert_eq!(reopened.get(re).unwrap().page_images(0), h.state().session.get(id).unwrap().page_images(0));
 }
@@ -7103,7 +7091,7 @@ fn red(pixels: &image::RgbaImage, r: egui::Rect) -> usize {
 /// blanked at its old one; the old one used to show again for those frames.
 #[test]
 fn a_resized_image_keeps_its_new_size_until_the_page_is_redrawn() {
-    use pdfcraft_cos::{Dict, Document, Object, Stream, write_incremental};
+    use folio_cos::{Dict, Document, Object, Stream, write_incremental};
     let _gpu = gpu();
     let mut doc = Document::open(std::sync::Arc::new(fixture(1))).unwrap();
     let mut image = Dict::new();
@@ -7114,7 +7102,7 @@ fn a_resized_image_keeps_its_new_size_until_the_page_is_redrawn() {
     image.set(b"BitsPerComponent".to_vec(), Object::Int(8));
     image.set(b"ColorSpace".to_vec(), Object::name("DeviceRGB"));
     let image = doc.add(Object::Stream(Stream::flate(image, &[200, 30, 30])));
-    let page = pdfcraft_model::pages(&doc).remove(0);
+    let page = folio_model::pages(&doc).remove(0);
     let contents = doc.add(Object::Stream(Stream::flate(Dict::new(), b"q 80 0 0 80 60 40 cm /Im0 Do Q")));
     let mut resources = doc.resolve(page.dict.get(b"Resources").unwrap()).as_dict().unwrap().clone();
     let mut xo = Dict::new();
@@ -7209,7 +7197,7 @@ fn private_cropped_image_grips_resize_without_moving_the_opposite_corner() {
     });
     h.run_steps(4);
     assert!(h.state_mut().execute("edit.edit_text"));
-    h.state_mut().views[0].fit = pdfcraft_ui_egui::canvas::Fit::Page;
+    h.state_mut().views[0].fit = folio_ui_egui::canvas::Fit::Page;
     assert!(h.state_mut().execute("view.layout.single"));
     let id = h.state().views[0].id;
     let pages = h.state().session.get(id).unwrap().info.pages.len();
@@ -7301,7 +7289,7 @@ fn private_document_cropped_artwork_does_not_block_text() {
     });
     h.run_steps(4);
     assert!(h.state_mut().execute("edit.edit_text"));
-    h.state_mut().views[0].fit = pdfcraft_ui_egui::canvas::Fit::Page;
+    h.state_mut().views[0].fit = folio_ui_egui::canvas::Fit::Page;
     assert!(h.state_mut().execute("view.layout.single"));
     h.run_steps(3);
     let pages = h.state().session.get(h.state().views[0].id).unwrap().info.pages.len();
@@ -7351,7 +7339,7 @@ fn private_document_cropped_artwork_does_not_block_text() {
 #[test]
 #[ignore = "requires a private Chinese PDF and an approved full source font file"]
 fn private_new_chinese_keyboard_input_preserves_font_layout_and_saved_pixels() {
-    use pdfcraft_engine::{Edit, Session};
+    use folio_engine::{Edit, Session};
     use std::sync::Arc;
     let path = std::env::var("PDFCRAFT_CHINESE_TEXT_PDF").expect("supply a local PDF path");
     let font_path = std::env::var("PDFCRAFT_CHINESE_FULL_FONT").expect("supply the full source face");
@@ -7366,7 +7354,7 @@ fn private_new_chinese_keyboard_input_preserves_font_layout_and_saved_pixels() {
     });
     h.run_steps(4);
     assert!(h.state_mut().execute("edit.edit_text"));
-    h.state_mut().views[0].fit = pdfcraft_ui_egui::canvas::Fit::Page;
+    h.state_mut().views[0].fit = folio_ui_egui::canvas::Fit::Page;
     assert!(h.state_mut().execute("view.layout.single"));
     let id = h.state().views[0].id;
     let pages = h.state().session.get(id).unwrap().info.pages.len();
@@ -7540,7 +7528,7 @@ fn cropping_a_picture_with_its_handles() {
     assert!(h.state().views[0].image_selection.is_some(), "selected");
     // Crop mode (as the context menu's Crop Image starts it): drag the right-bottom handle a
     // quarter of the picture inward, then Enter.
-    h.state_mut().views[0].image_selection.as_mut().unwrap().crop = Some(pdfcraft_ui_egui::CropMode::new(before));
+    h.state_mut().views[0].image_selection.as_mut().unwrap().crop = Some(folio_ui_egui::CropMode::new(before));
     h.run_steps(2);
     let corner = r.right_bottom();
     let to = corner - egui::vec2(r.width() / 4.0, r.height() / 4.0);
@@ -7566,7 +7554,7 @@ fn cropping_a_picture_with_its_handles() {
     assert!((v[2] - 60.0).abs() < 1.5 && (v[1] - 10.0).abs() < 1.5, "kept {v:?}");
     assert!(h.state().views[0].image_selection.as_ref().is_some_and(|s| s.crop.is_none()), "crop mode ends");
     // Esc leaves it.
-    h.state_mut().views[0].image_selection.as_mut().unwrap().crop = Some(pdfcraft_ui_egui::CropMode::new([10.0, 10.0, 20.0, 20.0]));
+    h.state_mut().views[0].image_selection.as_mut().unwrap().crop = Some(folio_ui_egui::CropMode::new([10.0, 10.0, 20.0, 20.0]));
     h.run_steps(2);
     h.key_press(egui::Key::Escape);
     h.run_steps(3);
@@ -7596,8 +7584,8 @@ fn picture_pages_of(pdf: Vec<u8>, crop: bool) -> Harness<'static, PdfCraftApp> {
     h.run_steps(3);
     let id = h.state().views[0].id;
     let keep = h.state().session.get(id).unwrap().page_images(0)[0].visible_rect.unwrap();
-    let mut selection = pdfcraft_ui_egui::ImageSelection::at(0, 0);
-    selection.crop = crop.then(|| pdfcraft_ui_egui::CropMode::new(keep));
+    let mut selection = folio_ui_egui::ImageSelection::at(0, 0);
+    selection.crop = crop.then(|| folio_ui_egui::CropMode::new(keep));
     h.state_mut().views[0].image_selection = Some(selection);
     h.run_steps(3);
     h
@@ -7683,9 +7671,9 @@ fn a_right_click_on_text_over_a_picture_selects_the_picture() {
 fn a_right_click_on_added_text_over_a_picture_selects_the_picture() {
     let mut h = picture_pages(false);
     h.state_mut().views[0].image_selection = None;
-    assert!(h.state_mut().apply_edit(pdfcraft_engine::Edit::AddText {
+    assert!(h.state_mut().apply_edit(folio_engine::Edit::AddText {
         page: 0,
-        text: pdfcraft_engine::AddedText { rect: [60.0, 190.0, 150.0, 205.0], text: "Added".into(), ..Default::default() },
+        text: folio_engine::AddedText { rect: [60.0, 190.0, 150.0, 205.0], text: "Added".into(), ..Default::default() },
     }));
     h.run_steps(3);
     let on_it = page_at(&h, 0, 100.0, 198.0);
@@ -7730,14 +7718,14 @@ fn a_drag_from_the_selected_picture_under_another_moves_the_selected_one() {
     });
     h.run_steps(4);
     // The second picture lies over the right half of the first.
-    h.state_mut().apply_edit(pdfcraft_engine::Edit::EditPageImage {
+    h.state_mut().apply_edit(folio_engine::Edit::EditPageImage {
         page: 0,
         index: 1,
-        change: pdfcraft_engine::ImageEdit::Move([110.0, 100.0, 130.0, 120.0]),
+        change: folio_engine::ImageEdit::Move([110.0, 100.0, 130.0, 120.0]),
     });
     assert!(h.state_mut().execute("edit.edit_text"));
     h.run_steps(4);
-    h.state_mut().views[0].image_selection = Some(pdfcraft_ui_egui::ImageSelection::at(0, 0));
+    h.state_mut().views[0].image_selection = Some(folio_ui_egui::ImageSelection::at(0, 0));
     h.run_steps(2);
     let id = h.state().views[0].id;
     let rects = |h: &Harness<'static, PdfCraftApp>| {
@@ -7748,7 +7736,7 @@ fn a_drag_from_the_selected_picture_under_another_moves_the_selected_one() {
     let xf = h.state().views[0].page_xform(0).unwrap();
     let doc = h.state().session.get(id).unwrap();
     let images = doc.page_images(0);
-    let frame = |i: usize| pdfcraft_ui_egui::canvas::image_screen_rect(&images[i], &xf, &doc.info, 0);
+    let frame = |i: usize| folio_ui_egui::canvas::image_screen_rect(&images[i], &xf, &doc.info, 0);
     let overlap = frame(0).intersect(frame(1)).center();
     h.hover_at(overlap);
     h.run_steps(1);
@@ -7769,7 +7757,7 @@ fn a_drag_from_the_selected_picture_under_another_moves_the_selected_one() {
     let xf = h.state().views[0].page_xform(0).unwrap();
     let doc = h.state().session.get(id).unwrap();
     let images = doc.page_images(0);
-    let frame = |i: usize| pdfcraft_ui_egui::canvas::image_screen_rect(&images[i], &xf, &doc.info, 0);
+    let frame = |i: usize| folio_ui_egui::canvas::image_screen_rect(&images[i], &xf, &doc.info, 0);
     let overlap = frame(0).intersect(frame(1)).center();
     slipping_click(&mut h, overlap, overlap);
     let selected = h.state().views[0].image_selection.as_ref().map(|s| s.index);
@@ -7816,7 +7804,7 @@ fn add_text_moves_no_paragraph_while_it_holds_a_draft_it_cant_draw() {
     if crate::support::skip_without_glyphs("add_text_moves_no_paragraph_while_it_holds_a_draft_it_cant_draw", "en", "Hello 世界") {
         return;
     }
-    let mut h = edit_page(pdfcraft_ui_egui::QuickTool::AddText);
+    let mut h = edit_page(folio_ui_egui::QuickTool::AddText);
     assert!(h.state_mut().execute("edit.text"));
     h.run_steps(3);
     let id = h.state().views[0].id;
@@ -7849,10 +7837,10 @@ fn add_text_moves_no_paragraph_while_it_holds_a_draft_it_cant_draw() {
 fn a_right_click_on_a_comment_over_a_picture_opens_its_menu() {
     let mut h = picture_pages(false);
     h.state_mut().views[0].image_selection = None;
-    let shape = pdfcraft_engine::Shape::Rectangle { rect: [60.0, 190.0, 150.0, 230.0] };
-    assert!(h.state_mut().apply_edit(pdfcraft_engine::Edit::AddAnnotation(pdfcraft_engine::NewAnnotation {
+    let shape = folio_engine::Shape::Rectangle { rect: [60.0, 190.0, 150.0, 230.0] };
+    assert!(h.state_mut().apply_edit(folio_engine::Edit::AddAnnotation(folio_engine::NewAnnotation {
         page: 0,
-        style: pdfcraft_engine::Style::default_for(&shape),
+        style: folio_engine::Style::default_for(&shape),
         shape,
         contents: "Reviewed".into(),
         author: "Tester".into(),
@@ -7932,7 +7920,7 @@ fn add_text_keeps_a_changed_paragraph_and_a_draft_when_it_moves_on() {
         .added()
         .iter()
         .filter_map(|a| match &a.content {
-            pdfcraft_engine::AddedContent::Text(t) => Some(t.text.clone()),
+            folio_engine::AddedContent::Text(t) => Some(t.text.clone()),
             _ => None,
         })
         .collect();
@@ -7963,7 +7951,7 @@ fn delete_in_the_page_grid_deletes_the_page_and_not_the_hidden_picture() {
 /// can't see, and Enter applies no crop.
 #[test]
 fn a_selected_pictures_keys_wait_for_its_page_to_be_on_screen() {
-    use pdfcraft_ui_egui::canvas::PageLayout;
+    use folio_ui_egui::canvas::PageLayout;
     for (crop, key) in [(false, egui::Key::Delete), (true, egui::Key::Enter)] {
         let mut h = picture_pages(crop);
         let id = h.state().views[0].id;
@@ -8031,14 +8019,14 @@ fn delete_waits_for_the_button_to_come_up() {
     hold_and_delete(&mut h, on_picture);
     assert_eq!(h.state().session.get(id).unwrap().page_images(0).len(), pictures, "the picture stays");
 
-    let mut h = edit_page(pdfcraft_ui_egui::QuickTool::Select);
-    assert!(h.state_mut().apply_edit(pdfcraft_engine::Edit::AddText {
+    let mut h = edit_page(folio_ui_egui::QuickTool::Select);
+    assert!(h.state_mut().apply_edit(folio_engine::Edit::AddText {
         page: 0,
-        text: pdfcraft_engine::AddedText { rect: [40.0, 250.0, 140.0, 265.0], text: "Added".into(), ..Default::default() },
+        text: folio_engine::AddedText { rect: [40.0, 250.0, 140.0, 265.0], text: "Added".into(), ..Default::default() },
     }));
     assert!(h.state_mut().execute("edit.text"));
     h.run_steps(3);
-    h.state_mut().quick_tool = pdfcraft_ui_egui::QuickTool::Select;
+    h.state_mut().quick_tool = folio_ui_egui::QuickTool::Select;
     h.run_steps(3);
     let on_added = point_on(&h, 90.0, 258.0);
     slipping_click(&mut h, on_added, on_added);
@@ -8053,7 +8041,7 @@ fn delete_waits_for_the_button_to_come_up() {
 fn a_drag_first_seen_on_the_next_page_lets_the_picked_picture_go() {
     let mut h = picture_pages(false);
     h.state_mut().views[0].image_selection = None;
-    h.state_mut().quick_tool = pdfcraft_ui_egui::QuickTool::Select;
+    h.state_mut().quick_tool = folio_ui_egui::QuickTool::Select;
     h.run_steps(3);
     let on_picture = page_at(&h, 0, 100.0, 180.0);
     slipping_click(&mut h, on_picture, on_picture);
@@ -8106,13 +8094,13 @@ fn in_crop_mode_a_right_click_on_another_picture_selects_it() {
     h.run_steps(4);
     let id = h.state().views[0].id;
     let rect = h.state().session.get(id).unwrap().page_images(0)[0].rect;
-    let mut selection = pdfcraft_ui_egui::ImageSelection::at(0, 0);
-    selection.crop = Some(pdfcraft_ui_egui::CropMode::new(rect));
+    let mut selection = folio_ui_egui::ImageSelection::at(0, 0);
+    selection.crop = Some(folio_ui_egui::CropMode::new(rect));
     h.state_mut().views[0].image_selection = Some(selection);
     h.run_steps(2);
     let xf = h.state().views[0].page_xform(0).unwrap();
     let doc = h.state().session.get(id).unwrap();
-    let other = pdfcraft_ui_egui::canvas::image_screen_rect(&doc.page_images(0)[1], &xf, &doc.info, 0);
+    let other = folio_ui_egui::canvas::image_screen_rect(&doc.page_images(0)[1], &xf, &doc.info, 0);
     crop_secondary_click(&mut h, other.center());
     let selection = h.state().views[0].image_selection.clone();
     assert!(selection.as_ref().is_some_and(|s| s.index == 1 && s.crop.is_none()), "the other picture is selected: {selection:?}");
@@ -8159,8 +8147,8 @@ fn a_right_click_on_a_crop_grip_past_the_page_edge_keeps_crop_mode() {
     h.run_steps(2);
     let id = h.state().views[0].id;
     let keep = h.state().session.get(id).unwrap().page_images(0)[0].visible_rect.unwrap();
-    let mut selection = pdfcraft_ui_egui::ImageSelection::at(0, 0);
-    selection.crop = Some(pdfcraft_ui_egui::CropMode::new(keep));
+    let mut selection = folio_ui_egui::ImageSelection::at(0, 0);
+    selection.crop = Some(folio_ui_egui::CropMode::new(keep));
     h.state_mut().views[0].image_selection = Some(selection);
     h.run_steps(3);
     let r = h.state().views[0].page_screen_rect(0).expect("on screen");
@@ -8188,8 +8176,8 @@ fn a_crop_grip_past_the_page_edge_drags() {
     h.run_steps(2);
     let id = h.state().views[0].id;
     let before = h.state().session.get(id).unwrap().page_images(0)[0].visible_rect.unwrap();
-    let mut selection = pdfcraft_ui_egui::ImageSelection::at(0, 0);
-    selection.crop = Some(pdfcraft_ui_egui::CropMode::new(before));
+    let mut selection = folio_ui_egui::ImageSelection::at(0, 0);
+    selection.crop = Some(folio_ui_egui::CropMode::new(before));
     h.state_mut().views[0].image_selection = Some(selection);
     h.run_steps(3);
     let r = h.state().views[0].page_screen_rect(0).expect("on screen");
@@ -8228,30 +8216,27 @@ fn delete_removes_the_selected_picture_with_the_pointer_on_a_paragraph() {
 /// named.
 #[test]
 fn delete_on_a_selected_added_picture_deletes_it_alone() {
-    let mut h = edit_page(pdfcraft_ui_egui::QuickTool::EditText);
+    let mut h = edit_page(folio_ui_egui::QuickTool::EditText);
     let mut png = Vec::new();
     image::RgbImage::from_pixel(30, 20, image::Rgb([20, 90, 200])).write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png).unwrap();
     h.state_mut().add_image("logo.png".into(), png);
     h.run_steps(3);
-    assert!(h.state_mut().apply_edit(pdfcraft_engine::Edit::AddText {
+    assert!(h.state_mut().apply_edit(folio_engine::Edit::AddText {
         page: 0,
-        text: pdfcraft_engine::AddedText { rect: [20.0, 20.0, 120.0, 35.0], text: "Caption".into(), ..Default::default() },
+        text: folio_engine::AddedText { rect: [20.0, 20.0, 120.0, 35.0], text: "Caption".into(), ..Default::default() },
     }));
     h.run_steps(3);
     let id = h.state().views[0].id;
     let images = h.state().session.get(id).unwrap().page_images(0).len();
     assert_eq!(images, 1, "the added picture is the page's picture");
-    h.state_mut().views[0].image_selection = Some(pdfcraft_ui_egui::ImageSelection::at(0, 0));
+    h.state_mut().views[0].image_selection = Some(folio_ui_egui::ImageSelection::at(0, 0));
     h.run_steps(3);
     h.key_press(Key::Delete);
     h.run_steps(4);
     let doc = h.state().session.get(id).unwrap();
     assert!(doc.page_images(0).is_empty(), "the picture is deleted");
-    let texts: Vec<&str> = doc
-        .added()
-        .iter()
-        .filter_map(|a| if let pdfcraft_engine::AddedContent::Text(t) = &a.content { Some(t.text.as_str()) } else { None })
-        .collect();
+    let texts: Vec<&str> =
+        doc.added().iter().filter_map(|a| if let folio_engine::AddedContent::Text(t) = &a.content { Some(t.text.as_str()) } else { None }).collect();
     assert_eq!(texts, ["Caption"], "and the text placed after it stays");
 }
 
@@ -8285,7 +8270,7 @@ fn slipping_click(h: &mut Harness<'static, PdfCraftApp>, press: egui::Pos2, rele
 }
 
 /// [`harness`]'s page 1 in Edit text (`tool`), and the screen point at PDF (x, y) on it.
-fn edit_page(tool: pdfcraft_ui_egui::QuickTool) -> Harness<'static, PdfCraftApp> {
+fn edit_page(tool: folio_ui_egui::QuickTool) -> Harness<'static, PdfCraftApp> {
     let mut h = harness(2, |_| {});
     h.state_mut().quick_tool = tool;
     h.run_steps(3);
@@ -8302,7 +8287,7 @@ fn point_on(h: &Harness<'static, PdfCraftApp>, x: f64, y: f64) -> egui::Pos2 {
 /// box: an owner acts where its press was. It opened nothing.
 #[test]
 fn a_click_on_a_paragraph_released_just_below_it_opens_it() {
-    let mut h = edit_page(pdfcraft_ui_egui::QuickTool::EditText);
+    let mut h = edit_page(folio_ui_egui::QuickTool::EditText);
     let id = h.state().views[0].id;
     let block = h.state().session.get(id).unwrap().text_blocks(0)[0].clone();
     // The box reaches 2 px below the text: pressed 1 px inside it, released 3 px below it.
@@ -8315,14 +8300,14 @@ fn a_click_on_a_paragraph_released_just_below_it_opens_it() {
 /// pressed, though the button came up just beside it. It left nothing selected.
 #[test]
 fn a_click_on_added_text_released_just_beside_it_selects_it() {
-    let mut h = edit_page(pdfcraft_ui_egui::QuickTool::Select);
-    assert!(h.state_mut().apply_edit(pdfcraft_engine::Edit::AddText {
+    let mut h = edit_page(folio_ui_egui::QuickTool::Select);
+    assert!(h.state_mut().apply_edit(folio_engine::Edit::AddText {
         page: 0,
-        text: pdfcraft_engine::AddedText { rect: [40.0, 250.0, 140.0, 265.0], text: "Added".into(), ..Default::default() },
+        text: folio_engine::AddedText { rect: [40.0, 250.0, 140.0, 265.0], text: "Added".into(), ..Default::default() },
     }));
     assert!(h.state_mut().execute("edit.text"));
     h.run_steps(3);
-    h.state_mut().quick_tool = pdfcraft_ui_egui::QuickTool::Select;
+    h.state_mut().quick_tool = folio_ui_egui::QuickTool::Select;
     h.run_steps(3);
     // The item takes presses 2 px past its box: pressed 1 px inside that, released 3 px past it.
     let edge = point_on(&h, 140.0, 258.0) + egui::vec2(2.0, 0.0);
@@ -8334,7 +8319,7 @@ fn a_click_on_added_text_released_just_beside_it_selects_it() {
 /// where it was pressed. It finished the text being typed and placed nothing.
 #[test]
 fn an_add_text_click_pressed_beside_a_paragraph_starts_a_box_there() {
-    let mut h = edit_page(pdfcraft_ui_egui::QuickTool::AddText);
+    let mut h = edit_page(folio_ui_egui::QuickTool::AddText);
     let id = h.state().views[0].id;
     let block = h.state().session.get(id).unwrap().text_blocks(0)[0].clone();
     // The box reaches 2 px past the text: pressed 2 px left of it, released 2 px inside it.
@@ -8351,7 +8336,7 @@ fn an_add_text_click_pressed_beside_a_paragraph_starts_a_box_there() {
 /// waited, and moved the paragraph to wherever the pointer then was.
 #[test]
 fn a_paragraph_drag_ends_when_the_window_loses_focus() {
-    for tool in [pdfcraft_ui_egui::QuickTool::EditText, pdfcraft_ui_egui::QuickTool::AddText] {
+    for tool in [folio_ui_egui::QuickTool::EditText, folio_ui_egui::QuickTool::AddText] {
         let mut h = edit_page(tool);
         let id = h.state().views[0].id;
         let before = h.state().session.get(id).unwrap().text_blocks(0)[0].rect;
@@ -8393,7 +8378,7 @@ fn dragging_the_rotate_knob_past_the_page_edge_turns_the_picture() {
     h.run_steps(4);
     assert!(h.state_mut().execute("edit.edit_text"));
     h.run_steps(2);
-    h.state_mut().views[0].image_selection = Some(pdfcraft_ui_egui::ImageSelection::at(0, 0));
+    h.state_mut().views[0].image_selection = Some(folio_ui_egui::ImageSelection::at(0, 0));
     h.run_steps(3);
     let r = h.state().views[0].page_screen_rect(0).expect("on screen");
     // Above the top edge, or below the bottom one when the view has no room above.
@@ -8428,7 +8413,7 @@ fn organize_panel_comes_with_the_grid_and_closes_it() {
     h.get_by_label("Close panel").click();
     h.run_steps(3);
     assert!(!h.state().views[0].organize, "Close ends Organize");
-    assert_eq!(h.state().left, pdfcraft_ui_egui::LeftPanel::AllTools);
+    assert_eq!(h.state().left, folio_ui_egui::LeftPanel::AllTools);
     assert!(h.query_by_label("Page properties").is_none(), "the panel is gone");
 }
 
@@ -8436,7 +8421,7 @@ fn organize_panel_comes_with_the_grid_and_closes_it() {
 /// as one undo step, and opens on the order the pages have.
 #[test]
 fn page_properties_sets_the_tab_order_of_the_selected_pages() {
-    use pdfcraft_engine::TabOrder::{Annotations, Column, Row};
+    use folio_engine::TabOrder::{Annotations, Column, Row};
     let tabs = |h: &Harness<'static, PdfCraftApp>| h.state().session.get(h.state().views[0].id).unwrap().tab_orders();
     // The undo and redo labels: a new step replaces the redo step an undo left.
     let undo = |h: &Harness<'static, PdfCraftApp>| {
@@ -8464,7 +8449,7 @@ fn page_properties_sets_the_tab_order_of_the_selected_pages() {
     assert_eq!(tabs(&h), [Annotations; 3], "one undo step");
 
     // Pages with different orders open with no choice made, and OK is off until one is.
-    h.state_mut().apply_edit(pdfcraft_engine::Edit::SetTabOrder { pages: vec![0], order: Row });
+    h.state_mut().apply_edit(folio_engine::Edit::SetTabOrder { pages: vec![0], order: Row });
     h.run_steps(2);
     h.state_mut().views[0].select_pages(&[0, 1]);
     assert!(h.state_mut().execute("page.properties"));
@@ -8502,7 +8487,7 @@ fn page_properties_sets_the_tab_order_of_the_selected_pages() {
 /// is active by OK, neither document changes.
 #[test]
 fn page_properties_does_not_apply_to_another_active_document() {
-    use pdfcraft_engine::TabOrder::Annotations;
+    use folio_engine::TabOrder::Annotations;
     let mut h = organize(3);
     let first = h.state().views[0].id;
     h.state_mut().views[0].select_pages(&[0]);
@@ -8528,7 +8513,7 @@ fn page_properties_does_not_apply_to_another_active_document() {
 /// document while the dialog is open, OK closes it without changing a page.
 #[test]
 fn page_properties_does_not_apply_after_the_document_changes() {
-    use pdfcraft_engine::TabOrder::Annotations;
+    use folio_engine::TabOrder::Annotations;
     let mut h = organize(3);
     let id = h.state().views[0].id;
     h.state_mut().views[0].select_pages(&[0]);
@@ -8555,7 +8540,7 @@ fn page_properties_does_not_apply_after_the_document_changes() {
 /// workspace's panel: under the Edit tab, the Edit panel, not All tools.
 #[test]
 fn leaving_organize_goes_back_to_the_workspace_panel() {
-    use pdfcraft_ui_egui::{LeftPanel, Mode};
+    use folio_ui_egui::{LeftPanel, Mode};
     let mut h = harness(3, |_| {});
     h.state_mut().mode = Mode::Edit;
     h.state_mut().left = LeftPanel::Tool("edit");
@@ -8655,7 +8640,7 @@ fn added_and_pasted_image_uses_refactored_image_edits() {
     h.run_steps(3);
 
     // Verify refactored mode is active
-    assert_eq!(h.state().quick_tool, pdfcraft_ui_egui::QuickTool::EditText);
+    assert_eq!(h.state().quick_tool, folio_ui_egui::QuickTool::EditText);
     let id = h.state().views[0].id;
     let images = h.state().session.get(id).unwrap().page_images(0);
     assert_eq!(images.len(), 1, "image is added");
@@ -8689,7 +8674,7 @@ fn added_and_pasted_image_uses_refactored_image_edits() {
     let dx = 20.0;
     let dy = 20.0;
     let new_rect = [orig_rect[0] + dx, orig_rect[1] + dy, orig_rect[2] + dx, orig_rect[3] + dy];
-    h.state_mut().apply_edit(pdfcraft_engine::Edit::EditPageImage { page: 0, index: 0, change: pdfcraft_engine::ImageEdit::Move(new_rect) });
+    h.state_mut().apply_edit(folio_engine::Edit::EditPageImage { page: 0, index: 0, change: folio_engine::ImageEdit::Move(new_rect) });
     h.run_steps(3);
 
     let images_after_move = h.state().session.get(id).unwrap().page_images(0);
@@ -8744,7 +8729,7 @@ fn delivered_image_with_key_releases_pastes_once() {
     let id = h.state().views[0].id;
     let initial_count = h.state().session.get(id).unwrap().page_images(0).len();
 
-    h.state_mut().clipboard_override = Some(pdfcraft_ui_egui::Clip::Image { width: 40, height: 20, rgba: [100u8, 200, 100, 255].repeat(40 * 20) });
+    h.state_mut().clipboard_override = Some(folio_ui_egui::Clip::Image { width: 40, height: 20, rgba: [100u8, 200, 100, 255].repeat(40 * 20) });
 
     // The integration supplies the pixels and consumes native shortcut keys. Extra releases carry no paste authority.
     h.event(egui::Event::PasteImage(std::sync::Arc::new(egui::ColorImage::filled([40, 20], egui::Color32::GREEN))));
@@ -8776,7 +8761,7 @@ fn win_v_does_not_paste_on_open() {
     let id = h.state().views[0].id;
     let initial_count = h.state().session.get(id).unwrap().page_images(0).len();
 
-    h.state_mut().clipboard_override = Some(pdfcraft_ui_egui::Clip::Image { width: 40, height: 20, rgba: [100u8, 200, 100, 255].repeat(40 * 20) });
+    h.state_mut().clipboard_override = Some(folio_ui_egui::Clip::Image { width: 40, height: 20, rgba: [100u8, 200, 100, 255].repeat(40 * 20) });
 
     // Complete an intentional paste immediately before opening clipboard history.
     h.event(egui::Event::PasteImage(std::sync::Arc::new(egui::ColorImage::filled([40, 20], egui::Color32::GREEN))));
@@ -8819,7 +8804,7 @@ fn paste_press_and_release_delivers_single_image() {
     let id = h.state().views[0].id;
     let initial_count = h.state().session.get(id).unwrap().page_images(0).len();
 
-    h.state_mut().clipboard_override = Some(pdfcraft_ui_egui::Clip::Image { width: 40, height: 20, rgba: [100u8, 200, 100, 255].repeat(40 * 20) });
+    h.state_mut().clipboard_override = Some(folio_ui_egui::Clip::Image { width: 40, height: 20, rgba: [100u8, 200, 100, 255].repeat(40 * 20) });
 
     // Press V with COMMAND
     h.event(egui::Event::Key { key: egui::Key::V, physical_key: None, pressed: true, repeat: false, modifiers: egui::Modifiers::COMMAND });
@@ -8851,7 +8836,7 @@ fn paste_at_context_menu_point_centers_on_cursor() {
     let id = h.state().views[0].id;
     let initial_count = h.state().session.get(id).unwrap().page_images(0).len();
 
-    h.state_mut().clipboard_override = Some(pdfcraft_ui_egui::Clip::Image { width: 60, height: 40, rgba: [50u8, 150, 250, 255].repeat(60 * 40) });
+    h.state_mut().clipboard_override = Some(folio_ui_egui::Clip::Image { width: 60, height: 40, rgba: [50u8, 150, 250, 255].repeat(60 * 40) });
 
     let target_at = [120.0, 180.0];
     assert!(h.state_mut().paste_image_at(0, target_at));
@@ -8883,7 +8868,7 @@ fn newer_clipboard_override_beats_stale_in_app_copy() {
     h.state_mut().last_copied_image = Some((10, 10, [255u8, 0, 0, 255].repeat(100)));
 
     // Newer clipboard override: 50x50 green image
-    h.state_mut().clipboard_override = Some(pdfcraft_ui_egui::Clip::Image { width: 50, height: 50, rgba: [0u8, 255, 0, 255].repeat(2500) });
+    h.state_mut().clipboard_override = Some(folio_ui_egui::Clip::Image { width: 50, height: 50, rgba: [0u8, 255, 0, 255].repeat(2500) });
 
     assert!(h.state_mut().paste_image(0, None));
     let images = h.state().session.get(id).unwrap().page_images(0);
@@ -8938,7 +8923,7 @@ fn rotated_image_selection_and_crop() {
         full[0] + (full[2] - full[0]) * 0.8,
         full[1] + (full[3] - full[1]) * 0.8,
     ];
-    h.state_mut().views[0].image_selection.as_mut().unwrap().crop = Some(pdfcraft_ui_egui::CropMode::new(crop_keep));
+    h.state_mut().views[0].image_selection.as_mut().unwrap().crop = Some(folio_ui_egui::CropMode::new(crop_keep));
     h.run_steps(2);
 
     // Apply crop via Enter key
@@ -8985,24 +8970,24 @@ fn test_image_8_handles_render_and_drag() {
     let doc = h.state().session.get(view.id).unwrap();
     let img = &doc.page_images(sel.page)[sel.index];
     let xf =
-        pdfcraft_ui_egui::canvas::PageXform { rect: r, rot: view.rotation, pw: doc.info.pages[sel.page].width, ph: doc.info.pages[sel.page].height };
-    let obb = pdfcraft_ui_egui::canvas::ImageObb::from_image(img, &xf, &doc.info, sel.page);
+        folio_ui_egui::canvas::PageXform { rect: r, rot: view.rotation, pw: doc.info.pages[sel.page].width, ph: doc.info.pages[sel.page].height };
+    let obb = folio_ui_egui::canvas::ImageObb::from_image(img, &xf, &doc.info, sel.page);
 
     // Assert that exactly 8 unique resize handles (4 corners, 4 midpoints) are generated
     let handles = obb.handles();
     assert_eq!(handles.len(), 8, "exactly 8 resize handles generated");
 
     let corners = [
-        pdfcraft_ui_egui::ImageHandle::TopLeft,
-        pdfcraft_ui_egui::ImageHandle::TopRight,
-        pdfcraft_ui_egui::ImageHandle::BottomRight,
-        pdfcraft_ui_egui::ImageHandle::BottomLeft,
+        folio_ui_egui::ImageHandle::TopLeft,
+        folio_ui_egui::ImageHandle::TopRight,
+        folio_ui_egui::ImageHandle::BottomRight,
+        folio_ui_egui::ImageHandle::BottomLeft,
     ];
     let midpoints = [
-        pdfcraft_ui_egui::ImageHandle::TopCenter,
-        pdfcraft_ui_egui::ImageHandle::RightCenter,
-        pdfcraft_ui_egui::ImageHandle::BottomCenter,
-        pdfcraft_ui_egui::ImageHandle::LeftCenter,
+        folio_ui_egui::ImageHandle::TopCenter,
+        folio_ui_egui::ImageHandle::RightCenter,
+        folio_ui_egui::ImageHandle::BottomCenter,
+        folio_ui_egui::ImageHandle::LeftCenter,
     ];
     for corner in &corners {
         assert!(handles.iter().any(|(h, _)| h == corner), "missing corner handle: {:?}", corner);
@@ -9018,7 +9003,7 @@ fn test_image_8_handles_render_and_drag() {
     }
 
     // Simulate a pointer drag on a corner that shrinks the image to 5x5 pixels and assert it does not panic
-    let tr_pos = obb.handle_pos(pdfcraft_ui_egui::ImageHandle::TopRight);
+    let tr_pos = obb.handle_pos(folio_ui_egui::ImageHandle::TopRight);
     let anchor = obb.s00;
     let shrink_target = anchor + egui::vec2(5.0, 5.0);
     h.hover_at(tr_pos);
@@ -9087,10 +9072,10 @@ fn test_image_context_menu_in_crop_mode_and_when_moved() {
     let full = h.state().session.get(id).unwrap().page_images(0)[0].rect;
     let (qw, qh) = ((full[2] - full[0]) / 4.0, (full[3] - full[1]) / 4.0);
     let (mx, my) = ((full[0] + full[2]) / 2.0, (full[1] + full[3]) / 2.0);
-    h.state_mut().apply_edit(pdfcraft_engine::Edit::EditPageImage {
+    h.state_mut().apply_edit(folio_engine::Edit::EditPageImage {
         page: 0,
         index: 0,
-        change: pdfcraft_engine::ImageEdit::Move([mx - qw, my - qh, mx + qw, my + qh]),
+        change: folio_engine::ImageEdit::Move([mx - qw, my - qh, mx + qw, my + qh]),
     });
     h.run_steps(4);
 
@@ -9111,7 +9096,7 @@ fn test_image_context_menu_in_crop_mode_and_when_moved() {
     // Enter crop mode:
     let doc_id = h.state().views[0].id;
     let original_rect = h.state().session.get(doc_id).unwrap().page_images(0)[0].rect;
-    h.state_mut().views[0].image_selection.as_mut().unwrap().crop = Some(pdfcraft_ui_egui::CropMode::new(original_rect));
+    h.state_mut().views[0].image_selection.as_mut().unwrap().crop = Some(folio_ui_egui::CropMode::new(original_rect));
     h.run_steps(2);
 
     // Set a smaller crop box that is moved towards top-left
@@ -9184,19 +9169,19 @@ fn test_image_context_menu_crop_overlapping_image_and_handle() {
         h.run_steps(4);
         let id = h.state().views[0].id;
         let rect = h.state().session.get(id).unwrap().page_images(0)[0].rect;
-        h.state_mut().apply_edit(pdfcraft_engine::Edit::EditPageImage { page: 0, index: 1, change: pdfcraft_engine::ImageEdit::Move(rect) });
+        h.state_mut().apply_edit(folio_engine::Edit::EditPageImage { page: 0, index: 1, change: folio_engine::ImageEdit::Move(rect) });
         let images = h.state().session.get(id).unwrap().page_images(0);
         assert_eq!(images.len(), 2);
         assert_eq!(images[0].rect, images[1].rect, "fixture images must overlap");
         assert!(h.state_mut().execute("edit.edit_text"));
         h.run_steps(4);
-        let mut selection = pdfcraft_ui_egui::ImageSelection::at(0, 0);
-        selection.crop = Some(pdfcraft_ui_egui::CropMode::new(rect));
+        let mut selection = folio_ui_egui::ImageSelection::at(0, 0);
+        selection.crop = Some(folio_ui_egui::CropMode::new(rect));
         h.state_mut().views[0].image_selection = Some(selection);
         h.run_steps(2);
         let xf = h.state().views[0].page_xform(0).unwrap();
         let doc = h.state().session.get(id).unwrap();
-        let image_rect = pdfcraft_ui_egui::canvas::image_screen_rect(&doc.page_images(0)[0], &xf, &doc.info, 0);
+        let image_rect = folio_ui_egui::canvas::image_screen_rect(&doc.page_images(0)[0], &xf, &doc.info, 0);
         crop_secondary_click(&mut h, image_rect.center());
         assert_crop_context_preserved(&h);
         // This point is outside both images, but inside the left handle's grip.
@@ -9224,13 +9209,13 @@ fn a_right_click_on_the_part_a_crop_cuts_away_keeps_crop_mode() {
     assert!(h.state_mut().execute("edit.edit_text"));
     h.run_steps(4);
     // Keep the picture's left half.
-    let mut selection = pdfcraft_ui_egui::ImageSelection::at(0, 0);
-    selection.crop = Some(pdfcraft_ui_egui::CropMode::new([rect[0], rect[1], (rect[0] + rect[2]) / 2.0, rect[3]]));
+    let mut selection = folio_ui_egui::ImageSelection::at(0, 0);
+    selection.crop = Some(folio_ui_egui::CropMode::new([rect[0], rect[1], (rect[0] + rect[2]) / 2.0, rect[3]]));
     h.state_mut().views[0].image_selection = Some(selection);
     h.run_steps(2);
     let xf = h.state().views[0].page_xform(0).unwrap();
     let doc = h.state().session.get(id).unwrap();
-    let b = pdfcraft_ui_egui::canvas::image_screen_rect(&doc.page_images(0)[0], &xf, &doc.info, 0);
+    let b = folio_ui_egui::canvas::image_screen_rect(&doc.page_images(0)[0], &xf, &doc.info, 0);
     assert!(b.width() > 60.0, "the picture is wide enough for a point clear of the grips: {b:?}");
     crop_secondary_click(&mut h, b.lerp_inside(egui::vec2(0.8, 0.5)));
     assert_crop_context_preserved(&h);
@@ -9244,22 +9229,22 @@ fn test_image_context_menu_crop_page_edge_pills() {
             app.set_option("language", "en").unwrap();
             app.open_bytes("edge.pdf", None, two_image_fixture()).unwrap();
             app.views[0].rotation = rotation;
-            app.views[0].fit = pdfcraft_ui_egui::canvas::Fit::Page;
+            app.views[0].fit = folio_ui_egui::canvas::Fit::Page;
             app
         });
         h.run_steps(4);
         // A small image at a page corner exercises horizontal clamping and above placement.
         let rect = [1.0, 1.0, 21.0, 21.0];
-        h.state_mut().apply_edit(pdfcraft_engine::Edit::EditPageImage { page: 0, index: 0, change: pdfcraft_engine::ImageEdit::Move(rect) });
-        h.state_mut().apply_edit(pdfcraft_engine::Edit::EditPageImage {
+        h.state_mut().apply_edit(folio_engine::Edit::EditPageImage { page: 0, index: 0, change: folio_engine::ImageEdit::Move(rect) });
+        h.state_mut().apply_edit(folio_engine::Edit::EditPageImage {
             page: 0,
             index: 1,
-            change: pdfcraft_engine::ImageEdit::Move([100.0, 150.0, 120.0, 170.0]),
+            change: folio_engine::ImageEdit::Move([100.0, 150.0, 120.0, 170.0]),
         });
         assert!(h.state_mut().execute("edit.edit_text"));
         h.run_steps(4);
-        let mut selection = pdfcraft_ui_egui::ImageSelection::at(0, 0);
-        selection.crop = Some(pdfcraft_ui_egui::CropMode::new([2.0, 2.0, 20.0, 20.0]));
+        let mut selection = folio_ui_egui::ImageSelection::at(0, 0);
+        selection.crop = Some(folio_ui_egui::CropMode::new([2.0, 2.0, 20.0, 20.0]));
         h.state_mut().views[0].image_selection = Some(selection);
         h.run_steps(2);
         for label in ["Done", "Cancel", "Remove Crop"] {
@@ -9273,7 +9258,7 @@ fn test_image_context_menu_crop_page_edge_pills() {
         let doc = h.state().session.get(view.id).unwrap();
         let xf = view.page_xform(0).unwrap();
         assert!(
-            doc.page_images(0).iter().all(|img| !pdfcraft_ui_egui::canvas::image_screen_rect(img, &xf, &doc.info, 0).contains(beside)),
+            doc.page_images(0).iter().all(|img| !folio_ui_egui::canvas::image_screen_rect(img, &xf, &doc.info, 0).contains(beside)),
             "background test point must miss both images"
         );
         crop_secondary_click(&mut h, beside);
@@ -9302,14 +9287,14 @@ fn test_rotated_image_crop_secondary_click_in_outer_bounding_box_clears_selectio
     let full = h.state().session.get(id).unwrap().page_images(0)[0].rect;
     let (qw, qh) = ((full[2] - full[0]) / 4.0, (full[3] - full[1]) / 4.0);
     let (mx, my) = ((full[0] + full[2]) / 2.0, (full[1] + full[3]) / 2.0);
-    h.state_mut().apply_edit(pdfcraft_engine::Edit::EditPageImage {
+    h.state_mut().apply_edit(folio_engine::Edit::EditPageImage {
         page: 0,
         index: 0,
-        change: pdfcraft_engine::ImageEdit::Move([mx - qw, my - qh, mx + qw, my + qh]),
+        change: folio_engine::ImageEdit::Move([mx - qw, my - qh, mx + qw, my + qh]),
     });
     h.run_steps(4);
     // Rotate the image by 45°
-    h.state_mut().apply_edit(pdfcraft_engine::Edit::EditPageImage { page: 0, index: 0, change: pdfcraft_engine::ImageEdit::RotateBy(45.0) });
+    h.state_mut().apply_edit(folio_engine::Edit::EditPageImage { page: 0, index: 0, change: folio_engine::ImageEdit::RotateBy(45.0) });
     h.run_steps(4);
 
     assert!(h.state_mut().execute("edit.edit_text"));
@@ -9330,12 +9315,12 @@ fn test_rotated_image_crop_secondary_click_in_outer_bounding_box_clears_selectio
     let img = &h.state().session.get(doc_id).unwrap().page_images(0)[0];
     let (cx, cy) = ((full[0] + full[2]) / 2.0, (full[1] + full[3]) / 2.0);
     let shrunk_crop = [cx - 5.0, cy - 5.0, cx + 5.0, cy + 5.0];
-    h.state_mut().views[0].image_selection.as_mut().unwrap().crop = Some(pdfcraft_ui_egui::CropMode::new(shrunk_crop));
+    h.state_mut().views[0].image_selection.as_mut().unwrap().crop = Some(folio_ui_egui::CropMode::new(shrunk_crop));
     h.run_steps(2);
 
     let xf = h.state().views[0].page_xform(0).unwrap();
     let doc_info = &h.state().session.get(doc_id).unwrap().info;
-    let b = pdfcraft_ui_egui::canvas::image_screen_rect(img, &xf, doc_info, 0);
+    let b = folio_ui_egui::canvas::image_screen_rect(img, &xf, doc_info, 0);
 
     // The top-left corner of the axis-aligned bounding box `b` is outside the 45°-rotated diamond quad
     let corner = b.left_top() + egui::vec2(2.0, 2.0);
@@ -9364,22 +9349,22 @@ fn a_click_beside_a_turned_picture_in_its_bounds_applies_its_crop() {
     let full = h.state().session.get(id).unwrap().page_images(0)[0].rect;
     let (qw, qh) = ((full[2] - full[0]) / 4.0, (full[3] - full[1]) / 4.0);
     let (mx, my) = ((full[0] + full[2]) / 2.0, (full[1] + full[3]) / 2.0);
-    let edit = |change| pdfcraft_engine::Edit::EditPageImage { page: 0, index: 0, change };
-    h.state_mut().apply_edit(edit(pdfcraft_engine::ImageEdit::Move([mx - qw, my - qh, mx + qw, my + qh])));
+    let edit = |change| folio_engine::Edit::EditPageImage { page: 0, index: 0, change };
+    h.state_mut().apply_edit(edit(folio_engine::ImageEdit::Move([mx - qw, my - qh, mx + qw, my + qh])));
     h.run_steps(4);
-    h.state_mut().apply_edit(edit(pdfcraft_engine::ImageEdit::RotateBy(45.0)));
+    h.state_mut().apply_edit(edit(folio_engine::ImageEdit::RotateBy(45.0)));
     h.run_steps(4);
     assert!(h.state_mut().execute("edit.edit_text"));
     h.run_steps(2);
     let c = h.state().views[0].page_screen_rect(0).expect("on screen").center();
     click_at(&mut h, c);
     assert!(h.state().views[0].image_selection.is_some(), "selected");
-    h.state_mut().views[0].image_selection.as_mut().unwrap().crop = Some(pdfcraft_ui_egui::CropMode::new([mx - 5.0, my - 5.0, mx + 5.0, my + 5.0]));
+    h.state_mut().views[0].image_selection.as_mut().unwrap().crop = Some(folio_ui_egui::CropMode::new([mx - 5.0, my - 5.0, mx + 5.0, my + 5.0]));
     h.run_steps(2);
 
     let img = h.state().session.get(id).unwrap().page_images(0)[0].clone();
     let xf = h.state().views[0].page_xform(0).unwrap();
-    let b = pdfcraft_ui_egui::canvas::image_screen_rect(&img, &xf, &h.state().session.get(id).unwrap().info, 0);
+    let b = folio_ui_egui::canvas::image_screen_rect(&img, &xf, &h.state().session.get(id).unwrap().info, 0);
     // The bounds' top-left corner lies outside the 45° diamond.
     click_at(&mut h, b.left_top() + egui::vec2(2.0, 2.0));
     assert!(h.state().views[0].image_selection.is_none(), "a click off the turned picture lets it go");
@@ -9388,7 +9373,7 @@ fn a_click_beside_a_turned_picture_in_its_bounds_applies_its_crop() {
 
 /// A picture alone in the middle of a page, empty page around it (#6422).
 fn picture_with_room_around() -> Vec<u8> {
-    use pdfcraft_cos::{Dict, Document, Object, Stream, write_incremental};
+    use folio_cos::{Dict, Document, Object, Stream, write_incremental};
     let mut doc = Document::open(std::sync::Arc::new(fixture(1))).unwrap();
     let mut image = Dict::new();
     image.set(b"Type".to_vec(), Object::name("XObject"));
@@ -9398,7 +9383,7 @@ fn picture_with_room_around() -> Vec<u8> {
     image.set(b"BitsPerComponent".to_vec(), Object::Int(8));
     image.set(b"ColorSpace".to_vec(), Object::name("DeviceRGB"));
     let image = doc.add(Object::Stream(Stream::flate(image, &[60, 110, 200])));
-    let page = pdfcraft_model::pages(&doc).swap_remove(0);
+    let page = folio_model::pages(&doc).swap_remove(0);
     let contents = doc.add(Object::Stream(Stream::flate(Dict::new(), b"q 100 0 0 80 50 150 cm /Im0 Do Q")));
     let mut resources = doc.resolve(page.dict.get(b"Resources").unwrap()).as_dict().unwrap().clone();
     let mut xo = Dict::new();
@@ -9424,7 +9409,7 @@ fn a_click_away_from_the_picture_applies_its_crop() {
     });
     h.run_steps(4);
     assert!(h.state_mut().execute("edit.edit_text"));
-    h.state_mut().views[0].fit = pdfcraft_ui_egui::canvas::Fit::Page;
+    h.state_mut().views[0].fit = folio_ui_egui::canvas::Fit::Page;
     h.run_steps(3);
     let r = h.state().views[0].page_screen_rect(0).unwrap();
     let at = |x: f32, y: f32| egui::pos2(r.left() + x / 200.0 * r.width(), r.top() + (300.0 - y) / 300.0 * r.height());
@@ -9433,7 +9418,7 @@ fn a_click_away_from_the_picture_applies_its_crop() {
 
     click_at(&mut h, at(100.0, 190.0));
     assert!(h.state().views[0].image_selection.as_ref().is_some_and(|s| s.index == 0), "the picture is selected");
-    h.state_mut().views[0].image_selection.as_mut().unwrap().crop = Some(pdfcraft_ui_egui::CropMode::new(full));
+    h.state_mut().views[0].image_selection.as_mut().unwrap().crop = Some(folio_ui_egui::CropMode::new(full));
     h.run_steps(2);
     let keep = [full[0], full[1], full[0] + 60.0, full[3]];
     h.state_mut().views[0].image_selection.as_mut().unwrap().crop.as_mut().unwrap().keep = keep;
@@ -9500,7 +9485,7 @@ fn crop_action_pills_interactive_and_apply_cancel_reset() {
     // Enter crop mode
     let doc_id = h.state().views[0].id;
     let original_rect = h.state().session.get(doc_id).unwrap().page_images(0)[0].rect;
-    h.state_mut().views[0].image_selection.as_mut().unwrap().crop = Some(pdfcraft_ui_egui::CropMode::new(original_rect));
+    h.state_mut().views[0].image_selection.as_mut().unwrap().crop = Some(folio_ui_egui::CropMode::new(original_rect));
     h.run_steps(2);
 
     // Set smaller crop rect (50x50 in center)
@@ -9526,7 +9511,7 @@ fn crop_action_pills_interactive_and_apply_cancel_reset() {
     assert_eq!(h.state().session.get(doc_id).unwrap().page_images(0)[0].visible_rect, Some(original_rect), "image is uncropped");
 
     // Re-enter crop mode and set crop rect
-    h.state_mut().views[0].image_selection.as_mut().unwrap().crop = Some(pdfcraft_ui_egui::CropMode::new(original_rect));
+    h.state_mut().views[0].image_selection.as_mut().unwrap().crop = Some(folio_ui_egui::CropMode::new(original_rect));
     set_crop_box(&mut h, smaller);
     h.run_steps(2);
 
@@ -9578,7 +9563,7 @@ fn test_cropped_image_selection_and_bounding_box() {
         full_rect[0] + (full_rect[2] - full_rect[0]) * 0.75,
         full_rect[1] + (full_rect[3] - full_rect[1]) * 0.75,
     ];
-    h.state_mut().apply_edit(pdfcraft_engine::Edit::EditPageImage { page: 0, index: 0, change: pdfcraft_engine::ImageEdit::Crop(crop_keep) });
+    h.state_mut().apply_edit(folio_engine::Edit::EditPageImage { page: 0, index: 0, change: folio_engine::ImageEdit::Crop(crop_keep) });
     h.run_steps(4);
 
     let img = &h.state().session.get(doc_id).unwrap().page_images(0)[0];
@@ -9590,10 +9575,10 @@ fn test_cropped_image_selection_and_bounding_box() {
     assert!((vis[3] - crop_keep[3]).abs() < 1e-3);
 
     // Verify selectable bounds helper gives the cropped intersection
-    assert_eq!(pdfcraft_ui_egui::canvas::image_selectable_bounds(img), vis);
+    assert_eq!(folio_ui_egui::canvas::image_selectable_bounds(img), vis);
 
     // Select tool (mouse tool)
-    h.state_mut().quick_tool = pdfcraft_ui_egui::QuickTool::Select;
+    h.state_mut().quick_tool = folio_ui_egui::QuickTool::Select;
     h.run_steps(2);
 
     let page_rect = h.state().views[0].page_screen_rect(0).expect("on screen");
@@ -9635,14 +9620,14 @@ fn printer_marks_are_added_from_the_dialog_and_removed() {
     h.run_steps(3);
     let doc = h.state().session.get(id).unwrap();
     assert_eq!(doc.can_undo(), Some("Add printer marks"));
-    assert!(doc.marks().contains(&pdfcraft_engine::MarkKind::PrinterMarks));
+    assert!(doc.marks().contains(&folio_engine::MarkKind::PrinterMarks));
     // No trim box: the whole page is the trim box, so the page grew 36 pt a side for the marks.
     assert!((doc.info.pages[0].width - (before + 72.0)).abs() < 0.5, "{} → {}", before, doc.info.pages[0].width);
     assert_eq!(h.state().toast.clone().unwrap().0, "Printer marks added");
     assert!(h.state_mut().execute("prepress.marks.remove"));
     h.run_steps(3);
     let doc = h.state().session.get(id).unwrap();
-    assert!(!doc.marks().contains(&pdfcraft_engine::MarkKind::PrinterMarks));
+    assert!(!doc.marks().contains(&folio_engine::MarkKind::PrinterMarks));
     assert_eq!(doc.can_undo(), Some("Remove printer marks"));
 }
 
@@ -9650,14 +9635,12 @@ fn printer_marks_are_added_from_the_dialog_and_removed() {
 /// and says how many; with nothing to convert it says so and changes nothing.
 #[test]
 fn convert_colours_from_the_dialog() {
-    let mut doc = pdfcraft_cos::Document::open(std::sync::Arc::new(fixture(1))).unwrap();
-    let page = pdfcraft_model::pages(&doc).remove(0);
-    let cs = doc.add(pdfcraft_cos::Object::Stream(pdfcraft_cos::Stream::flate(
-        pdfcraft_cos::Dict::new(),
-        b"1 0 0 rg 10 10 50 50 re f 0 0 1 RG 0 0 m 100 100 l S",
-    )));
-    doc.update_dict(page.obj, |d| d.set(b"Contents".to_vec(), pdfcraft_cos::Object::Ref(cs))).unwrap();
-    let bytes = pdfcraft_cos::write_full(&doc, &Default::default()).unwrap();
+    let mut doc = folio_cos::Document::open(std::sync::Arc::new(fixture(1))).unwrap();
+    let page = folio_model::pages(&doc).remove(0);
+    let cs =
+        doc.add(folio_cos::Object::Stream(folio_cos::Stream::flate(folio_cos::Dict::new(), b"1 0 0 rg 10 10 50 50 re f 0 0 1 RG 0 0 m 100 100 l S")));
+    doc.update_dict(page.obj, |d| d.set(b"Contents".to_vec(), folio_cos::Object::Ref(cs))).unwrap();
+    let bytes = folio_cos::write_full(&doc, &Default::default()).unwrap();
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
@@ -9687,12 +9670,11 @@ fn convert_colours_from_the_dialog() {
 #[test]
 fn fix_hairlines_from_the_dialog() {
     // A page with a zero-width line and a 2 pt line.
-    let mut doc = pdfcraft_cos::Document::open(std::sync::Arc::new(fixture(1))).unwrap();
-    let page = pdfcraft_model::pages(&doc).remove(0);
-    let cs = doc
-        .add(pdfcraft_cos::Object::Stream(pdfcraft_cos::Stream::flate(pdfcraft_cos::Dict::new(), b"0 w 10 10 m 100 10 l S 2 w 10 20 m 100 20 l S")));
-    doc.update_dict(page.obj, |d| d.set(b"Contents".to_vec(), pdfcraft_cos::Object::Ref(cs))).unwrap();
-    let bytes = pdfcraft_cos::write_full(&doc, &Default::default()).unwrap();
+    let mut doc = folio_cos::Document::open(std::sync::Arc::new(fixture(1))).unwrap();
+    let page = folio_model::pages(&doc).remove(0);
+    let cs = doc.add(folio_cos::Object::Stream(folio_cos::Stream::flate(folio_cos::Dict::new(), b"0 w 10 10 m 100 10 l S 2 w 10 20 m 100 20 l S")));
+    doc.update_dict(page.obj, |d| d.set(b"Contents".to_vec(), folio_cos::Object::Ref(cs))).unwrap();
+    let bytes = folio_cos::write_full(&doc, &Default::default()).unwrap();
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
@@ -9721,13 +9703,13 @@ fn fix_hairlines_from_the_dialog() {
 /// Several strokes on one page: the notice says "hairlines" and "1 page".
 #[test]
 fn fix_hairlines_notice_uses_singular_and_plural() {
-    let mut doc = pdfcraft_cos::Document::open(std::sync::Arc::new(fixture(2))).unwrap();
-    for (n, page) in pdfcraft_model::pages(&doc).into_iter().enumerate() {
+    let mut doc = folio_cos::Document::open(std::sync::Arc::new(fixture(2))).unwrap();
+    for (n, page) in folio_model::pages(&doc).into_iter().enumerate() {
         let lines = if n == 0 { "0 w 10 10 m 100 10 l S 0 w 10 20 m 100 20 l S" } else { "2 w 10 10 m 100 10 l S" };
-        let cs = doc.add(pdfcraft_cos::Object::Stream(pdfcraft_cos::Stream::flate(pdfcraft_cos::Dict::new(), lines.as_bytes())));
-        doc.update_dict(page.obj, |d| d.set(b"Contents".to_vec(), pdfcraft_cos::Object::Ref(cs))).unwrap();
+        let cs = doc.add(folio_cos::Object::Stream(folio_cos::Stream::flate(folio_cos::Dict::new(), lines.as_bytes())));
+        doc.update_dict(page.obj, |d| d.set(b"Contents".to_vec(), folio_cos::Object::Ref(cs))).unwrap();
     }
-    let bytes = pdfcraft_cos::write_full(&doc, &Default::default()).unwrap();
+    let bytes = folio_cos::write_full(&doc, &Default::default()).unwrap();
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
@@ -9755,7 +9737,7 @@ fn fix_hairlines_option_needs_a_document() {
 /// putting the Edit text tool down does; left open, it would stay drawn in Read mode with no tool.
 #[test]
 fn read_mode_shortcut_applies_the_open_paragraph() {
-    use pdfcraft_ui_egui::{Mode, QuickTool};
+    use folio_ui_egui::{Mode, QuickTool};
     let mut h = harness(1, |_| {});
     assert!(h.state_mut().execute("edit.edit_text"));
     h.run_steps(2);
@@ -9782,9 +9764,9 @@ fn read_mode_shortcut_applies_the_open_paragraph() {
 
 #[test]
 fn arrange_duplicate_image_clears_selection_when_ambiguous() {
-    use pdfcraft_cos::{Dict, Document, Object, SaveOptions, Stream, write_incremental};
+    use folio_cos::{Dict, Document, Object, SaveOptions, Stream, write_incremental};
     let mut doc = Document::open(std::sync::Arc::new(fixture(1))).unwrap();
-    let page = pdfcraft_model::pages(&doc)[0].clone();
+    let page = folio_model::pages(&doc)[0].clone();
     let mut form = Dict::new();
     form.set(b"Subtype".to_vec(), Object::name("Form"));
     form.set(b"BBox".to_vec(), Object::Array([0, 0, 200, 300].map(Object::Int).to_vec()));
@@ -9820,14 +9802,14 @@ fn arrange_duplicate_image_clears_selection_when_ambiguous() {
 
     // Select the second occurrence (index 1)
     h.state_mut().views[0].image_selection =
-        Some(pdfcraft_ui_egui::ImageSelection { page: 0, index: 1, drag: None, crop: None, turning: false, settled: None });
+        Some(folio_ui_egui::ImageSelection { page: 0, index: 1, drag: None, crop: None, turning: false, settled: None });
     h.run_steps(2);
 
     // Arrange send to back
-    let applied = h.state_mut().apply_edit(pdfcraft_engine::Edit::EditPageImage {
+    let applied = h.state_mut().apply_edit(folio_engine::Edit::EditPageImage {
         page: 0,
         index: 1,
-        change: pdfcraft_engine::ImageEdit::Arrange(pdfcraft_engine::ArrangeOrder::SendToBack),
+        change: folio_engine::ImageEdit::Arrange(folio_engine::ArrangeOrder::SendToBack),
     });
     assert!(applied);
     h.run_steps(2);
@@ -9839,9 +9821,9 @@ fn arrange_duplicate_image_clears_selection_when_ambiguous() {
 
 #[test]
 fn arrange_unique_image_preserves_selection() {
-    use pdfcraft_cos::{Dict, Document, Object, SaveOptions, Stream, write_incremental};
+    use folio_cos::{Dict, Document, Object, SaveOptions, Stream, write_incremental};
     let mut doc = Document::open(std::sync::Arc::new(fixture(1))).unwrap();
-    let page = pdfcraft_model::pages(&doc)[0].clone();
+    let page = folio_model::pages(&doc)[0].clone();
     let mut form = Dict::new();
     form.set(b"Subtype".to_vec(), Object::name("Form"));
     form.set(b"BBox".to_vec(), Object::Array([0, 0, 200, 300].map(Object::Int).to_vec()));
@@ -9878,13 +9860,13 @@ fn arrange_unique_image_preserves_selection() {
 
     // Select FigA at index 0 and bring it to front (should move after FigB, becoming index 1)
     h.state_mut().views[0].image_selection =
-        Some(pdfcraft_ui_egui::ImageSelection { page: 0, index: 0, drag: None, crop: None, turning: false, settled: None });
+        Some(folio_ui_egui::ImageSelection { page: 0, index: 0, drag: None, crop: None, turning: false, settled: None });
     h.run_steps(2);
 
-    let applied = h.state_mut().apply_edit(pdfcraft_engine::Edit::EditPageImage {
+    let applied = h.state_mut().apply_edit(folio_engine::Edit::EditPageImage {
         page: 0,
         index: 0,
-        change: pdfcraft_engine::ImageEdit::Arrange(pdfcraft_engine::ArrangeOrder::BringToFront),
+        change: folio_engine::ImageEdit::Arrange(folio_engine::ArrangeOrder::BringToFront),
     });
     assert!(applied);
     h.run_steps(2);
@@ -9895,9 +9877,9 @@ fn arrange_unique_image_preserves_selection() {
 
 #[test]
 fn undo_arrange_re_resolves_image_selection_or_clears() {
-    use pdfcraft_cos::{Dict, Document, Object, SaveOptions, Stream, write_incremental};
+    use folio_cos::{Dict, Document, Object, SaveOptions, Stream, write_incremental};
     let mut doc = Document::open(std::sync::Arc::new(fixture(1))).unwrap();
-    let page = pdfcraft_model::pages(&doc)[0].clone();
+    let page = folio_model::pages(&doc)[0].clone();
     let mut form = Dict::new();
     form.set(b"Subtype".to_vec(), Object::name("Form"));
     form.set(b"BBox".to_vec(), Object::Array([0, 0, 200, 300].map(Object::Int).to_vec()));
@@ -9934,14 +9916,14 @@ fn undo_arrange_re_resolves_image_selection_or_clears() {
 
     // Select FigA (back image, index 0)
     h.state_mut().views[0].image_selection =
-        Some(pdfcraft_ui_egui::ImageSelection { page: 0, index: 0, drag: None, crop: None, turning: false, settled: None });
+        Some(folio_ui_egui::ImageSelection { page: 0, index: 0, drag: None, crop: None, turning: false, settled: None });
     h.run_steps(2);
 
     // Bring to front
-    let applied = h.state_mut().apply_edit(pdfcraft_engine::Edit::EditPageImage {
+    let applied = h.state_mut().apply_edit(folio_engine::Edit::EditPageImage {
         page: 0,
         index: 0,
-        change: pdfcraft_engine::ImageEdit::Arrange(pdfcraft_engine::ArrangeOrder::BringToFront),
+        change: folio_engine::ImageEdit::Arrange(folio_engine::ArrangeOrder::BringToFront),
     });
     assert!(applied);
     h.run_steps(2);
@@ -9978,10 +9960,10 @@ fn undo_arrange_re_resolves_image_selection_or_clears() {
     assert_eq!(images_redo[sel_redo.index].name, "FigA");
 
     // Bringing to front when already at front is refused, but selection must be preserved
-    let applied_again = h.state_mut().apply_edit(pdfcraft_engine::Edit::EditPageImage {
+    let applied_again = h.state_mut().apply_edit(folio_engine::Edit::EditPageImage {
         page: 0,
         index: 1,
-        change: pdfcraft_engine::ImageEdit::Arrange(pdfcraft_engine::ArrangeOrder::BringToFront),
+        change: folio_engine::ImageEdit::Arrange(folio_engine::ArrangeOrder::BringToFront),
     });
     assert!(!applied_again);
     h.run_steps(2);
@@ -10039,7 +10021,7 @@ fn a_paragraph_running_off_its_page_edits_without_covering_the_next_page() {
         app
     });
     h.run_steps(4);
-    h.state_mut().views[0].fit = pdfcraft_ui_egui::canvas::Fit::Page;
+    h.state_mut().views[0].fit = folio_ui_egui::canvas::Fit::Page;
     h.run_steps(4);
     let rects =
         |h: &Harness<'static, PdfCraftApp>| (h.state().views[0].page_screen_rect(0).unwrap(), h.state().views[0].page_screen_rect(1).unwrap());
@@ -10194,7 +10176,7 @@ fn mode_tabs_keep_the_hand_over_a_paragraph_scrolled_under_them() {
     h.state_mut().views[0].goto = Some((0, 0.5));
     h.run_steps(4);
     click_at(&mut h, convert);
-    assert_eq!(h.state().mode, pdfcraft_ui_egui::Mode::Convert, "the tab takes the click, not the paragraph's editor");
+    assert_eq!(h.state().mode, folio_ui_egui::Mode::Convert, "the tab takes the click, not the paragraph's editor");
 }
 
 #[test]
@@ -10232,7 +10214,7 @@ fn copy_pasted_image_discards_coordinates_and_moves_without_offset() {
 
     // 4. Move the pasted image by an explicit Move change
     let target = [50.0, 50.0, 110.0, 110.0];
-    h.state_mut().apply_edit(pdfcraft_engine::Edit::EditPageImage { page: 0, index: 1, change: pdfcraft_engine::ImageEdit::Move(target) });
+    h.state_mut().apply_edit(folio_engine::Edit::EditPageImage { page: 0, index: 1, change: folio_engine::ImageEdit::Move(target) });
     h.run_steps(3);
 
     let images_after_move = h.state().session.get(id).unwrap().page_images(0);
@@ -10252,15 +10234,15 @@ fn clicking_after_image_context_menu_action_resets_menu_state_and_updates_select
     h.run_steps(4);
     let id = h.state().views[0].id;
     // Move the first image to left side: [10.0, 10.0, 30.0, 30.0]
-    h.state_mut().apply_edit(pdfcraft_engine::Edit::EditPageImage {
+    h.state_mut().apply_edit(folio_engine::Edit::EditPageImage {
         page: 0,
         index: 0,
-        change: pdfcraft_engine::ImageEdit::Move([10.0, 10.0, 30.0, 30.0]),
+        change: folio_engine::ImageEdit::Move([10.0, 10.0, 30.0, 30.0]),
     });
     // Add second image to right side: [50.0, 10.0, 70.0, 30.0]
     let mut png2 = Vec::new();
     image::RgbImage::from_pixel(20, 20, image::Rgb([40, 200, 40])).write_to(&mut std::io::Cursor::new(&mut png2), image::ImageFormat::Png).unwrap();
-    h.state_mut().apply_edit(pdfcraft_engine::Edit::AddImage {
+    h.state_mut().apply_edit(folio_engine::Edit::AddImage {
         page: 0,
         rect: Some([50.0, 10.0, 70.0, 30.0]),
         name: "img2.png".into(),
@@ -10962,7 +10944,7 @@ fn duplicate_xobject_at_different_rects_arrange_and_delete_keeps_other_instance_
     let xf = h.state().views[0].page_xform(0).expect("page 0 xform");
     let imgs = h.state().session.get(id).unwrap().page_images(0);
     // B is at index 0 [100, 100, 120, 120], in the back
-    let b0 = pdfcraft_ui_egui::canvas::image_screen_rect(&imgs[0], &xf, &h.state().session.get(id).unwrap().info, 0);
+    let b0 = folio_ui_egui::canvas::image_screen_rect(&imgs[0], &xf, &h.state().session.get(id).unwrap().info, 0);
     let p_b = b0.center();
 
     // 1. Select B (image 0)
@@ -10995,7 +10977,7 @@ fn duplicate_xobject_at_different_rects_arrange_and_delete_keeps_other_instance_
     let sel_idx = sel.unwrap();
     let xf_again = h.state().views[0].page_xform(0).expect("page 0 xform");
     let cur_imgs = h.state().session.get(id).unwrap().page_images(0);
-    let b_rect = pdfcraft_ui_egui::canvas::image_screen_rect(&cur_imgs[sel_idx], &xf_again, &h.state().session.get(id).unwrap().info, 0);
+    let b_rect = folio_ui_egui::canvas::image_screen_rect(&cur_imgs[sel_idx], &xf_again, &h.state().session.get(id).unwrap().info, 0);
     let p_b2 = b_rect.center();
     h.hover_at(p_b2);
     h.run_steps(1);
@@ -11009,7 +10991,7 @@ fn duplicate_xobject_at_different_rects_arrange_and_delete_keeps_other_instance_
 
     // 7. Save, reopen and verify: A remains at [20, 20, 40, 40], B is deleted
     let saved = h.state().session.save_bytes(id).unwrap();
-    let mut reopened = pdfcraft_engine::Session::new();
+    let mut reopened = folio_engine::Session::new();
     let rid = reopened.open("again.pdf", None, saved, None).unwrap();
     let imgs = reopened.get(rid).unwrap().page_images(0);
     assert_eq!(imgs.len(), 1, "exactly one image must remain after deleting B");
@@ -11092,8 +11074,7 @@ fn ungroup_in_the_artwork_menu_makes_a_forms_text_editable() {
     assert!(h.query_by_label("Ungroup").is_some(), "the artwork menu offers Ungroup");
     // The page's own menu opens over the artwork menu (#2637, fixed by #2155), so the item is
     // applied the way it queues its edit rather than clicked through the overlap.
-    h.state_mut().views[0].pending_edit =
-        Some(pdfcraft_engine::Edit::EditPageImage { page: 0, index: 0, change: pdfcraft_engine::ImageEdit::Ungroup });
+    h.state_mut().views[0].pending_edit = Some(folio_engine::Edit::EditPageImage { page: 0, index: 0, change: folio_engine::ImageEdit::Ungroup });
     h.run_steps(4);
     assert!(blocks(&h) >= 1, "the table's rows are page text now");
     let images = h.state().session.get(id).unwrap().page_images(0);
@@ -11202,27 +11183,27 @@ fn outward_image_grip_drags_grow_on_rotated_pages() {
                     app
                 });
                 h.run_steps(4);
-                h.state_mut().apply_edit(pdfcraft_engine::Edit::EditPageImage {
+                h.state_mut().apply_edit(folio_engine::Edit::EditPageImage {
                     page: 0,
                     index: 0,
-                    change: pdfcraft_engine::ImageEdit::Move([20.0, 20.0, 80.0, 60.0]),
+                    change: folio_engine::ImageEdit::Move([20.0, 20.0, 80.0, 60.0]),
                 });
-                h.state_mut().apply_edit(pdfcraft_engine::Edit::RotatePages { pages: vec![0], degrees: rotation });
+                h.state_mut().apply_edit(folio_engine::Edit::RotatePages { pages: vec![0], degrees: rotation });
                 if image_turn != 0.0 {
-                    h.state_mut().apply_edit(pdfcraft_engine::Edit::EditPageImage {
+                    h.state_mut().apply_edit(folio_engine::Edit::EditPageImage {
                         page: 0,
                         index: 0,
-                        change: pdfcraft_engine::ImageEdit::RotateBy(image_turn),
+                        change: folio_engine::ImageEdit::RotateBy(image_turn),
                     });
                 }
-                h.state_mut().views[0].fit = pdfcraft_ui_egui::canvas::Fit::Page;
+                h.state_mut().views[0].fit = folio_ui_egui::canvas::Fit::Page;
                 assert!(h.state_mut().execute("edit.edit_text"));
-                h.state_mut().views[0].image_selection = Some(pdfcraft_ui_egui::ImageSelection::at(0, 0));
+                h.state_mut().views[0].image_selection = Some(folio_ui_egui::ImageSelection::at(0, 0));
                 h.run_steps(3);
                 let view = &h.state().views[0];
                 let doc = h.state().session.get(view.id).unwrap();
                 let before = doc.page_images(0)[0].clone();
-                let obb = pdfcraft_ui_egui::canvas::ImageObb::from_image(&before, &view.page_xform(0).unwrap(), &doc.info, 0);
+                let obb = folio_ui_egui::canvas::ImageObb::from_image(&before, &view.page_xform(0).unwrap(), &doc.info, 0);
                 let (handle, start) = obb.handles()[grip];
                 let opposite = obb.handles()[(grip + 4) % 8].0;
                 let finish = start + (start - obb.screen_center) * 0.15;
@@ -11241,7 +11222,7 @@ fn outward_image_grip_drags_grow_on_rotated_pages() {
                 let doc = h.state().session.get(view.id).unwrap();
                 let images = doc.page_images(0);
                 let after = &images[0];
-                let after_obb = pdfcraft_ui_egui::canvas::ImageObb::from_image(after, &view.page_xform(0).unwrap(), &doc.info, 0);
+                let after_obb = folio_ui_egui::canvas::ImageObb::from_image(after, &view.page_xform(0).unwrap(), &doc.info, 0);
                 assert!(
                     after_obb.handle_pos(opposite).distance(obb.handle_pos(opposite)) < 1.0,
                     "fixed grip moved: rotation={rotation} image_turn={image_turn} grip={grip}"
@@ -11272,14 +11253,14 @@ fn author_image_clip_is_not_offered_as_a_removable_editor_crop() {
     });
     h.run_steps(4);
     assert!(h.state_mut().execute("edit.edit_text"));
-    h.state_mut().views[0].image_selection = Some(pdfcraft_ui_egui::ImageSelection::at(0, 0));
+    h.state_mut().views[0].image_selection = Some(folio_ui_egui::ImageSelection::at(0, 0));
     h.run_steps(3);
     let view = &h.state().views[0];
     let doc = h.state().session.get(view.id).unwrap();
     let image = doc.page_images(0)[0].clone();
     let visible = image.visible_rect.unwrap();
     let xf = view.page_xform(0).unwrap();
-    let bounds = pdfcraft_ui_egui::canvas::image_screen_rect(&image, &xf, &doc.info, 0);
+    let bounds = folio_ui_egui::canvas::image_screen_rect(&image, &xf, &doc.info, 0);
     let p = bounds.center();
     h.hover_at(p);
     h.event(egui::Event::PointerButton { pos: p, button: egui::PointerButton::Secondary, pressed: true, modifiers: Default::default() });
@@ -11302,9 +11283,9 @@ fn author_image_clip_is_not_offered_as_a_removable_editor_crop() {
 }
 
 fn affine_review_image_fixture(matrix: [f64; 6], clip: Option<[f64; 4]>, rotation: i64) -> Vec<u8> {
-    use pdfcraft_cos::{Dict, Document, Object, Stream};
+    use folio_cos::{Dict, Document, Object, Stream};
     let mut doc = Document::open(std::sync::Arc::new(fixture(1))).unwrap();
-    let page = pdfcraft_model::pages(&doc).remove(0);
+    let page = folio_model::pages(&doc).remove(0);
     let mut image = Dict::new();
     image.set(b"Type".to_vec(), Object::name("XObject"));
     image.set(b"Subtype".to_vec(), Object::name("Image"));
@@ -11331,7 +11312,7 @@ fn affine_review_image_fixture(matrix: [f64; 6], clip: Option<[f64; 4]>, rotatio
         dict.set(b"Rotate".to_vec(), Object::Int(rotation));
     })
     .unwrap();
-    pdfcraft_cos::write_incremental(&doc, &Default::default()).unwrap()
+    folio_cos::write_incremental(&doc, &Default::default()).unwrap()
 }
 
 fn affine_review_harness(bytes: Vec<u8>) -> Harness<'static, PdfCraftApp> {
@@ -11342,9 +11323,9 @@ fn affine_review_harness(bytes: Vec<u8>) -> Harness<'static, PdfCraftApp> {
         app
     });
     h.run_steps(4);
-    h.state_mut().views[0].fit = pdfcraft_ui_egui::canvas::Fit::Page;
+    h.state_mut().views[0].fit = folio_ui_egui::canvas::Fit::Page;
     assert!(h.state_mut().execute("edit.edit_text"));
-    h.state_mut().views[0].image_selection = Some(pdfcraft_ui_egui::ImageSelection::at(0, 0));
+    h.state_mut().views[0].image_selection = Some(folio_ui_egui::ImageSelection::at(0, 0));
     h.run_steps(3);
     h
 }
@@ -11364,8 +11345,8 @@ fn affine_review_resize_out_and_back_preserves_saved_placement() {
             let doc = h.state().session.get(id).unwrap();
             let original = doc.page_images(0)[0].matrix;
             let before = h.state().session.save_bytes(id).unwrap();
-            let obb = pdfcraft_ui_egui::canvas::ImageObb::from_image(&doc.page_images(0)[0], &view.page_xform(0).unwrap(), &doc.info, 0);
-            let start = obb.handle_pos(pdfcraft_ui_egui::ImageHandle::TopRight) + offset;
+            let obb = folio_ui_egui::canvas::ImageObb::from_image(&doc.page_images(0)[0], &view.page_xform(0).unwrap(), &doc.info, 0);
+            let start = obb.handle_pos(folio_ui_egui::ImageHandle::TopRight) + offset;
             h.hover_at(start);
             h.run_steps(1);
             h.drag_at(start);
@@ -11379,7 +11360,7 @@ fn affine_review_resize_out_and_back_preserves_saved_placement() {
             let saved = h.state().session.save_bytes(id).unwrap();
             assert!(saved == before, "out-and-back must not create an edit: matrix={matrix:?} clip={clip:?} rotation={rotation} offset={offset:?}");
             assert_eq!(h.state().session.get(id).unwrap().can_undo(), None);
-            let mut reopened = pdfcraft_engine::Session::new();
+            let mut reopened = folio_engine::Session::new();
             let reopened_id = reopened.open("saved.pdf", None, saved, None).unwrap();
             assert_eq!(reopened.get(reopened_id).unwrap().page_images(0)[0].matrix, original);
         }
@@ -11401,8 +11382,8 @@ fn affine_review_resize_uses_press_delta_and_affine_frame() {
             let id = view.id;
             let doc = h.state().session.get(id).unwrap();
             let xf = view.page_xform(0).unwrap();
-            let obb = pdfcraft_ui_egui::canvas::ImageObb::from_image(&doc.page_images(0)[0], &xf, &doc.info, 0);
-            let grip = obb.handle_pos(pdfcraft_ui_egui::ImageHandle::TopRight);
+            let obb = folio_ui_egui::canvas::ImageObb::from_image(&doc.page_images(0)[0], &xf, &doc.info, 0);
+            let grip = obb.handle_pos(folio_ui_egui::ImageHandle::TopRight);
             let start = grip + offset;
             let finish = start + (grip - obb.screen_center) * 0.2;
             h.hover_at(start);
@@ -11414,17 +11395,16 @@ fn affine_review_resize_uses_press_delta_and_affine_frame() {
             h.drop_at(finish);
             h.run_steps(3);
             let saved = h.state().session.save_bytes(id).unwrap();
-            let mut reopened = pdfcraft_engine::Session::new();
+            let mut reopened = folio_engine::Session::new();
             let reopened_id = reopened.open("saved.pdf", None, saved, None).unwrap();
             let after = reopened.get(reopened_id).unwrap().page_images(0)[0].clone();
-            let after_obb = pdfcraft_ui_egui::canvas::ImageObb::from_image(&after, &xf, &reopened.get(reopened_id).unwrap().info, 0);
+            let after_obb = folio_ui_egui::canvas::ImageObb::from_image(&after, &xf, &reopened.get(reopened_id).unwrap().info, 0);
             assert!(
-                after_obb.handle_pos(pdfcraft_ui_egui::ImageHandle::BottomLeft).distance(obb.handle_pos(pdfcraft_ui_egui::ImageHandle::BottomLeft))
-                    < 0.1,
+                after_obb.handle_pos(folio_ui_egui::ImageHandle::BottomLeft).distance(obb.handle_pos(folio_ui_egui::ImageHandle::BottomLeft)) < 0.1,
                 "opposite affine grip moved: {matrix:?} clip={clip:?} rotation={rotation}"
             );
             assert!(
-                after_obb.handle_pos(pdfcraft_ui_egui::ImageHandle::TopRight).distance(grip + (grip - obb.screen_center) * 0.2) < 0.2,
+                after_obb.handle_pos(folio_ui_egui::ImageHandle::TopRight).distance(grip + (grip - obb.screen_center) * 0.2) < 0.2,
                 "resized affine frame missed the press-relative target: {matrix:?} clip={clip:?} rotation={rotation} offset={offset:?}"
             );
             placements.push(after.matrix);
@@ -11443,7 +11423,7 @@ fn affine_review_cropped_rotation_preview_matches_saved_corners() {
         let doc = h.state().session.get(id).unwrap();
         let image = doc.page_images(0)[0].clone();
         let xf = view.page_xform(0).unwrap();
-        let obb = pdfcraft_ui_egui::canvas::ImageObb::from_image(&image, &xf, &doc.info, 0);
+        let obb = folio_ui_egui::canvas::ImageObb::from_image(&image, &xf, &doc.info, 0);
         let visible = image.visible_rect.unwrap_or(image.rect);
         let p = doc.info.pages[0].user_to_view(((visible[0] + visible[2]) * 0.5) as f32, ((visible[1] + visible[3]) * 0.5) as f32);
         let centre = xf.norm_to_screen(p[0] / xf.pw, p[1] / xf.ph);
@@ -11481,13 +11461,13 @@ fn affine_review_cropped_rotation_preview_matches_saved_corners() {
             h.render().unwrap().save(std::path::Path::new(&directory).join("affine-rotation-committed.png")).unwrap();
         }
         let saved = h.state().session.save_bytes(id).unwrap();
-        let mut reopened = pdfcraft_engine::Session::new();
+        let mut reopened = folio_engine::Session::new();
         let reopened_id = reopened.open("saved.pdf", None, saved, None).unwrap();
         let doc = reopened.get(reopened_id).unwrap();
         let after = doc.page_images(0)[0].clone();
-        let committed = pdfcraft_ui_egui::canvas::ImageObb::from_matrix(after.matrix, &xf, &doc.info, 0).corners();
+        let committed = folio_ui_egui::canvas::ImageObb::from_matrix(after.matrix, &xf, &doc.info, 0).corners();
         let (cx, cy) = ((visible[0] + visible[2]) * 0.5, (visible[1] + visible[3]) * 0.5);
-        let expected = pdfcraft_content::Matrix(image.matrix).then(&pdfcraft_content::Matrix([0.0, -1.0, 1.0, 0.0, cx - cy, cy + cx])).0;
+        let expected = folio_content::Matrix(image.matrix).then(&folio_content::Matrix([0.0, -1.0, 1.0, 0.0, cx - cy, cy + cx])).0;
         assert!(
             after.matrix.into_iter().zip(expected).all(|(a, b)| (a - b).abs() < 1e-3),
             "knob must commit the requested 90-degree turn around visible bounds"
@@ -11679,14 +11659,14 @@ fn a_modified_click_away_from_a_cropped_picture_applies_its_crop() {
         });
         h.run_steps(4);
         assert!(h.state_mut().execute("edit.edit_text"));
-        h.state_mut().views[0].fit = pdfcraft_ui_egui::canvas::Fit::Page;
+        h.state_mut().views[0].fit = folio_ui_egui::canvas::Fit::Page;
         h.run_steps(3);
         let r = h.state().views[0].page_screen_rect(0).unwrap();
         let at = |x: f32, y: f32| egui::pos2(r.left() + x / 200.0 * r.width(), r.top() + (300.0 - y) / 300.0 * r.height());
         let doc_id = h.state().views[0].id;
         let full = h.state().session.get(doc_id).unwrap().page_images(0)[0].rect;
         click_at(&mut h, at(100.0, 190.0));
-        h.state_mut().views[0].image_selection.as_mut().unwrap().crop = Some(pdfcraft_ui_egui::CropMode::new(full));
+        h.state_mut().views[0].image_selection.as_mut().unwrap().crop = Some(folio_ui_egui::CropMode::new(full));
         h.run_steps(2);
         let keep = [full[0], full[1], full[0] + 60.0, full[3]];
         h.state_mut().views[0].image_selection.as_mut().unwrap().crop.as_mut().unwrap().keep = keep;

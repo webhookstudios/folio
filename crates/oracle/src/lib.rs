@@ -14,7 +14,7 @@
 //!
 //! ```no_run
 //! # fn main() {
-//! let qpdf = pdfcraft_oracle::or_skip!(pdfcraft_oracle::qpdf());
+//! let qpdf = folio_oracle::or_skip!(folio_oracle::qpdf());
 //! let out = qpdf.command().arg("--check").arg("f.pdf").output();
 //! # let _ = out;
 //! # }

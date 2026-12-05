@@ -5,7 +5,7 @@
 
 use serde_json::{Value, json};
 
-use pdfcraft_engine::REDACT_PATTERNS;
+use folio_engine::REDACT_PATTERNS;
 
 use crate::ToolError;
 
@@ -88,7 +88,7 @@ fn schema(props: Value, required: &[&str]) -> Value {
 /// The language codes the engines read, as the `language` enum — from the engine's own table,
 /// so the schema and the validator can never disagree.
 fn language_enum() -> Value {
-    Value::Array(pdfcraft_engine::ocr::LANGUAGES.iter().map(|(code, _)| json!(code)).collect())
+    Value::Array(folio_engine::ocr::LANGUAGES.iter().map(|(code, _)| json!(code)).collect())
 }
 
 struct T {
@@ -1009,7 +1009,7 @@ pub fn tools() -> Vec<ToolDef> {
                 "country": { "type": "string", "description": "Two-letter country code." },
                 "key": { "type": "string", "enum": ["rsa2048", "rsa3072", "rsa4096", "p256"] },
                 "years": { "type": "integer", "minimum": 1, "maximum": 50 },
-                "password": { "type": "string", "minLength": pdfcraft_engine::sign::pkcs12::MIN_PASSWORD_CHARS },
+                "password": { "type": "string", "minLength": folio_engine::sign::pkcs12::MIN_PASSWORD_CHARS },
                 "path": { "type": "string", "description": "The .p12 file to write." },
             }),
             &["name", "password", "path"],

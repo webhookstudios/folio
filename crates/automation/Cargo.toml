@@ -1,5 +1,5 @@
 [package]
-name = "pdfcraft-automation"
+name = "folio-automation"
 description = "Agent control for PdfCraft: a headless tool set over the engine and an MCP server"
 version.workspace = true
 edition.workspace = true
@@ -9,13 +9,13 @@ license.workspace = true
 workspace = true
 
 [dependencies]
-pdfcraft-engine = { workspace = true }
-pdfcraft-cos = { workspace = true }
-pdfcraft-render = { workspace = true }
-pdfcraft-organize = { workspace = true }
-pdfcraft-platform = { workspace = true }
+folio-engine = { workspace = true }
+folio-cos = { workspace = true }
+folio-render = { workspace = true }
+folio-organize = { workspace = true }
+folio-platform = { workspace = true }
 craft-prc = { workspace = true }
-pdfcraft-prc-render = { workspace = true }
+folio-prc-render = { workspace = true }
 serde_json = { workspace = true }
 sha2 = "0.11"
 tempfile = "3.27"
@@ -36,10 +36,10 @@ craft-image-codecs = { workspace = true }
 # Word exports read back as Word reads them.
 craft-docx = { workspace = true }
 craft-wordmodel = { workspace = true }
-pdfcraft-fonts = { workspace = true }
+folio-fonts = { workspace = true }
 flate2.workspace = true
-pdfcraft-model = { workspace = true }
-pdfcraft-xfa = { workspace = true }
+folio-model = { workspace = true }
+folio-xfa = { workspace = true }
 
 [target.'cfg(target_os = "macos")'.dev-dependencies]
 rustix = { version = "1", features = ["fs"] }

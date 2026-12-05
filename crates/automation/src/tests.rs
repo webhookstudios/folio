@@ -1,5 +1,5 @@
 use super::*;
-use pdfcraft_platform::staging::STAGING_ATTEMPTS;
+use folio_platform::staging::STAGING_ATTEMPTS;
 
 /// `n` pages, page i showing "Page i".
 fn numbered_pages(n: usize) -> Vec<u8> {

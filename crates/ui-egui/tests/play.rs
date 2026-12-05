@@ -21,7 +21,7 @@ use std::path::{Path, PathBuf};
 
 use egui::{Key, Modifiers};
 use egui_kittest::Harness;
-use pdfcraft_ui_egui::PdfCraftApp;
+use folio_ui_egui::PdfCraftApp;
 use serde::Deserialize;
 
 #[derive(Debug, Deserialize)]
@@ -310,7 +310,7 @@ fn paragraphs(h: &Harness<'static, PdfCraftApp>) -> Vec<String> {
     paragraphs_full(h).into_iter().map(|b| b.text).collect()
 }
 
-fn paragraphs_full(h: &Harness<'static, PdfCraftApp>) -> Vec<pdfcraft_engine::TextBlock> {
+fn paragraphs_full(h: &Harness<'static, PdfCraftApp>) -> Vec<folio_engine::TextBlock> {
     let s = h.state();
     let Some(view) = s.views.first() else { return Vec::new() };
     s.session.get(view.id).map(|d| d.text_blocks(0)).unwrap_or_default()

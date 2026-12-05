@@ -706,7 +706,7 @@ pub fn community_links(ui: &mut egui::Ui) -> Option<&'static str> {
     let mut clicked = None;
     ui.horizontal_wrapped(|ui| {
         ui.spacing_mut().item_spacing = vec2(8.0, 8.0);
-        for l in pdfcraft_engine::links::LINKS.iter().filter(|l| l.command != "help.discord") {
+        for l in folio_engine::links::LINKS.iter().filter(|l| l.command != "help.discord") {
             let label = match l.command {
                 "help.github" => "Folio on GitHub",
                 _ => l.label,
@@ -1002,7 +1002,7 @@ mod tests {
     /// and put `PDF` at the visual left. Assert the actual painted positions instead.
     #[test]
     fn wrapped_rtl_line_starting_with_latin_keeps_its_rtl_base() {
-        if pdfcraft_fonts::ui_arabic_fonts().is_empty() {
+        if folio_fonts::ui_arabic_fonts().is_empty() {
             return;
         }
         let ctx = egui::Context::default();

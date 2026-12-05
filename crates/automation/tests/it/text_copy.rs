@@ -4,7 +4,7 @@
 
 use std::path::PathBuf;
 
-use pdfcraft_automation::{Automation, Content};
+use folio_automation::{Automation, Content};
 use serde_json::{Value, json};
 
 /// A fresh directory for one test.

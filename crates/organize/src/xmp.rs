@@ -19,7 +19,7 @@
 use std::cell::RefCell;
 use std::sync::{Arc, Weak};
 
-use pdfcraft_cos::{Document, Object, Stream};
+use folio_cos::{Document, Object, Stream};
 
 use crate::OrganizeError;
 use crate::pdfx::esc;

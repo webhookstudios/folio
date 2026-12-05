@@ -2,7 +2,7 @@
 
 use egui::{Pos2, pos2};
 use egui_kittest::{Harness, kittest::Queryable};
-use pdfcraft_ui_egui::{PdfCraftApp, QuickTool, comments::CommentTool};
+use folio_ui_egui::{PdfCraftApp, QuickTool, comments::CommentTool};
 use serde_json::{Value, json};
 
 // Contributor-original blank page: no document assets or fonts are needed.

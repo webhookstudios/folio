@@ -28,7 +28,7 @@ use serde::{Deserialize, Serialize};
 use crate::gates::root;
 
 /// The packages the batch path is built from.
-const PACKAGES: &[&str] = &["pdfcraft-cli", "pdfcraft-automation", "pdfcraft-engine"];
+const PACKAGES: &[&str] = &["folio-cli", "folio-automation", "folio-engine"];
 
 /// Crates that can open a socket: HTTP clients, TLS stacks, async runtimes, socket wrappers and
 /// libcurl bindings.

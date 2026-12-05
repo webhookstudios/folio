@@ -2,7 +2,7 @@
 
 use std::path::PathBuf;
 
-use pdfcraft_automation::{Automation, Content, ToolError};
+use folio_automation::{Automation, Content, ToolError};
 use serde_json::{Value, json};
 
 /// One visible page and a hidden template `More` holding the text field `Extra`.

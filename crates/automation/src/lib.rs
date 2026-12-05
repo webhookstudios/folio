@@ -42,12 +42,12 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use pdfcraft_engine::{BlockKey, CombineSource, DocId, Document, Edit, Session, TextBlock, block_overlapping, commands};
-use pdfcraft_platform::staging::{StagingName, staging_suffixes};
-use pdfcraft_render::{PageRenderer, PageText, RenderConfig, RenderRequest, RequestKind};
+use folio_engine::{BlockKey, CombineSource, DocId, Document, Edit, Session, TextBlock, block_overlapping, commands};
+use folio_platform::staging::{StagingName, staging_suffixes};
+use folio_render::{PageRenderer, PageText, RenderConfig, RenderRequest, RequestKind};
 use serde_json::{Value, json};
 
-pub use pdfcraft_render::Pixels;
+pub use folio_render::Pixels;
 pub use tools::{ToolDef, tools};
 
 use text_cache::TextCache;
@@ -79,8 +79,8 @@ use paths::{write_atomic_synced, write_atomic_with};
 
 struct OcrReview {
     handle: u64,
-    guard: pdfcraft_engine::ocr::OcrGuard,
-    pages: Vec<pdfcraft_engine::ocr::OcrPage>,
+    guard: folio_engine::ocr::OcrGuard,
+    pages: Vec<folio_engine::ocr::OcrPage>,
 }
 
 /// A headless PdfCraft session driven by tool calls.
@@ -103,7 +103,7 @@ pub struct Automation {
     ocr_reviews: HashMap<DocId, OcrReview>,
     next_ocr_review: u64,
     /// What object_copy copied, for object_paste into any open document.
-    objects_clipboard: Option<pdfcraft_engine::ObjectClipboard>,
+    objects_clipboard: Option<folio_engine::ObjectClipboard>,
 }
 
 impl Default for Automation {

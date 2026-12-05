@@ -4,8 +4,8 @@
 use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
-use pdfcraft_engine::a11y::{Rule, Status};
-use pdfcraft_ui_egui::{Dialog, PdfCraftApp, RightPanel};
+use folio_engine::a11y::{Rule, Status};
+use folio_ui_egui::{Dialog, PdfCraftApp, RightPanel};
 
 const FIXTURE: &[u8] = b"%PDF-1.7
 1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj
@@ -231,12 +231,8 @@ fn tagging_form_fields_opens_the_tags_panel() {
     h.run_steps(3);
     assert_eq!(h.state().right, Some(RightPanel::Tags));
     let id = h.state().views[0].id;
-    let report = h
-        .state()
-        .session
-        .get(id)
-        .unwrap()
-        .accessibility_check(&pdfcraft_engine::a11y::Options { rules: [Rule::TaggedFormFields].into(), pages: None });
+    let report =
+        h.state().session.get(id).unwrap().accessibility_check(&folio_engine::a11y::Options { rules: [Rule::TaggedFormFields].into(), pages: None });
     assert_eq!(report.unwrap().result(Rule::TaggedFormFields).unwrap().status, Status::Passed);
 }
 

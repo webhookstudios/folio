@@ -13,7 +13,7 @@
 
 use std::sync::Arc;
 
-use pdfcraft_cos::{Document, Object, SaveOptions, write_full, write_incremental};
+use folio_cos::{Document, Object, SaveOptions, write_full, write_incremental};
 
 /// `corpus/pdfjs`, or `None` when nothing has been fetched.
 ///
@@ -83,7 +83,7 @@ fn corpus_parity() {
         let result = std::panic::catch_unwind(|| -> Result<(), String> {
             let mut doc = match Document::open(bytes.clone()) {
                 Ok(d) => d,
-                Err(pdfcraft_cos::CosError::NeedsPassword) => return Err("encrypted".into()),
+                Err(folio_cos::CosError::NeedsPassword) => return Err("encrypted".into()),
                 Err(e) => return Err(format!("open: {e}")),
             };
             // hayro may repair a broken /Count; compare against the leaf walk count loosely.
@@ -147,10 +147,10 @@ fn corpus_passwords() {
     for (file, pw) in &cases {
         let Ok(bytes) = std::fs::read(dir.join(file)) else { continue };
         let bytes = Arc::new(bytes);
-        if !matches!(Document::open(bytes.clone()), Err(pdfcraft_cos::CosError::NeedsPassword)) {
+        if !matches!(Document::open(bytes.clone()), Err(folio_cos::CosError::NeedsPassword)) {
             failures.push(format!("{file}: opened without a password"));
         }
-        if !matches!(Document::open_with_password(bytes.clone(), Some("definitely wrong")), Err(pdfcraft_cos::CosError::WrongPassword)) {
+        if !matches!(Document::open_with_password(bytes.clone(), Some("definitely wrong")), Err(folio_cos::CosError::WrongPassword)) {
             failures.push(format!("{file}: wrong password not rejected"));
         }
         match Document::open_with_password(bytes.clone(), Some(pw)) {

@@ -4,8 +4,8 @@
 use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
-use pdfcraft_render::ReadingColors;
-use pdfcraft_ui_egui::PdfCraftApp;
+use folio_render::ReadingColors;
+use folio_ui_egui::PdfCraftApp;
 
 /// One valid page (proper xref, so no repair banner covers the dialog): black text on white.
 fn pdf() -> Vec<u8> {
@@ -38,7 +38,7 @@ fn pending_pages_use_document_reading_background() {
             // race the assertion or hide the pending-page background.
             let mut output =
                 ctx.run_ui(RawInput { screen_rect: Some(Rect::from_min_size(pos2(0.0, 0.0), vec2(900.0, 600.0))), ..Default::default() }, |ui| {
-                    pdfcraft_ui_egui::canvas::document_area(&mut app, 0, ui);
+                    folio_ui_egui::canvas::document_area(&mut app, 0, ui);
                 });
             output.textures_delta.clear();
             let view = &app.views[0];
@@ -155,7 +155,7 @@ fn reading_colours_seed_on_open() {
     // incremental save.
     {
         let s = &mut h.state_mut().session;
-        s.apply(id, pdfcraft_engine::Edit::SetInfo { key: "Title".into(), value: "Second".into() }).unwrap();
+        s.apply(id, folio_engine::Edit::SetInfo { key: "Title".into(), value: "Second".into() }).unwrap();
         let saved = s.save_bytes(id).unwrap();
         s.mark_saved(id, saved, None).unwrap();
     }

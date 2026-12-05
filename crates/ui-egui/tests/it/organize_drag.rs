@@ -3,9 +3,9 @@
 use egui::{Modifiers, PointerButton, Pos2};
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
-use pdfcraft_engine::{AddedText, Edit, Session};
-use pdfcraft_render::{PageRenderer, RenderRequest, RequestKind};
-use pdfcraft_ui_egui::PdfCraftApp;
+use folio_engine::{AddedText, Edit, Session};
+use folio_render::{PageRenderer, RenderRequest, RequestKind};
+use folio_ui_egui::PdfCraftApp;
 
 fn document(prefix: &str) -> std::sync::Arc<Vec<u8>> {
     // Use the engine's synthetic document builder rather than another PDF serializer.

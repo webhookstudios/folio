@@ -177,8 +177,8 @@ fn chosen_tool_runs_after_preparation(extension: &str, bytes: Vec<u8>) {
     } else {
         assert!(chosen.dirty && chosen.path.is_none(), "conversion produces a new unsaved PDF");
         assert_eq!(chosen.info.pages.len(), 1);
-        let mut renderer = pdfcraft_render::PageRenderer::new(chosen.bytes.clone(), Default::default());
-        let output = renderer.render(pdfcraft_render::RenderRequest { page: 0, kind: pdfcraft_render::RequestKind::Text, ..Default::default() });
+        let mut renderer = folio_render::PageRenderer::new(chosen.bytes.clone(), Default::default());
+        let output = renderer.render(folio_render::RenderRequest { page: 0, kind: folio_render::RequestKind::Text, ..Default::default() });
         let text = output.text.expect("read the converted text").plain_text();
         assert_eq!(text.split_whitespace().collect::<Vec<_>>().join(" "), std::str::from_utf8(&bytes).expect("synthetic input is UTF-8"));
     }
@@ -198,10 +198,10 @@ fn a_chosen_tool_runs_on_converted_text_only_after_native_preparation_commits() 
 
 #[allow(clippy::expect_used)]
 fn encrypted_tool_fixture() -> Vec<u8> {
-    let mut session = pdfcraft_engine::Session::new();
+    let mut session = folio_engine::Session::new();
     let id = session.open("secret.pdf", None, Arc::new(fixture(2)), None).expect("open the synthetic PDF");
     session
-        .apply(id, pdfcraft_engine::Edit::Protect(pdfcraft_engine::Protection { open_password: Some("tool-password".into()), ..Default::default() }))
+        .apply(id, folio_engine::Edit::Protect(folio_engine::Protection { open_password: Some("tool-password".into()), ..Default::default() }))
         .expect("encrypt the synthetic PDF");
     session.save_bytes(id).expect("write the encrypted synthetic PDF").as_ref().clone()
 }
@@ -583,7 +583,7 @@ struct PickerFiles<'a> {
     original_c: &'a [u8],
 }
 
-fn assert_picker_keeps_a_visible(harness: &mut Harness<'static, PdfCraftApp>, files: &PickerFiles<'_>) -> pdfcraft_engine::DocId {
+fn assert_picker_keeps_a_visible(harness: &mut Harness<'static, PdfCraftApp>, files: &PickerFiles<'_>) -> folio_engine::DocId {
     // Poll admission separately from consuming the picker callback: this reproduces
     // the same ordering as a UI frame, with both worker replies already available.
     harness.state_mut().poll_pending_opens();
@@ -608,7 +608,7 @@ fn assert_picker_keeps_a_visible(harness: &mut Harness<'static, PdfCraftApp>, fi
 
 fn assert_picker_completion_releases_b(
     harness: &mut Harness<'static, PdfCraftApp>,
-    a_id: pdfcraft_engine::DocId,
+    a_id: folio_engine::DocId,
     cancel: bool,
     files: &PickerFiles<'_>,
 ) {
@@ -636,7 +636,7 @@ fn assert_picker_completion_releases_b(
     assert_picker_files_unchanged(files);
 }
 
-fn assert_document_a_after_picker(harness: &Harness<'static, PdfCraftApp>, a_id: pdfcraft_engine::DocId, cancel: bool) {
+fn assert_document_a_after_picker(harness: &Harness<'static, PdfCraftApp>, a_id: folio_engine::DocId, cancel: bool) {
     let expected_pages = if cancel { 2 } else { 3 };
     let doc = harness.state().session.get(a_id);
     assert!(doc.is_some(), "A after picker completion");
@@ -658,7 +658,7 @@ fn assert_document_b_after_picker(harness: &Harness<'static, PdfCraftApp>, activ
     }
 }
 
-fn assert_a_saved_source(harness: &Harness<'static, PdfCraftApp>, a_id: pdfcraft_engine::DocId, original: &[u8]) {
+fn assert_a_saved_source(harness: &Harness<'static, PdfCraftApp>, a_id: folio_engine::DocId, original: &[u8]) {
     let doc = harness.state().session.get(a_id);
     assert!(doc.is_some(), "A retains exactly one insertion or cancellation");
     if let Some(doc) = doc {
@@ -710,7 +710,7 @@ fn startup_files_wait_for_absolute_link_consent_and_preparation() {
     let source = h.state().views[0].id;
     let path = std::env::temp_dir().join(format!("pdfcraft-open-consented-startup-{}.pdf", std::process::id()));
     std::fs::write(&path, fixture(2)).expect("write linked PDF");
-    h.state_mut().open_remote_link(source, path.to_string_lossy().into_owned(), pdfcraft_render::RemoteDestination::Default);
+    h.state_mut().open_remote_link(source, path.to_string_lossy().into_owned(), folio_render::RemoteDestination::Default);
     h.state().startup_inbox.lock().expect("startup queue").push(("startup.pdf".into(), fixture(1)));
     h.step();
     assert!(h.state().pending_remote_link.is_some());
@@ -831,7 +831,7 @@ fn launch_layout_failed_or_cancelled_opens_do_not_target_existing_documents() {
         app.set_launch_layout("single").unwrap();
         assert!(app.set_launch_layout("invalid").is_err());
         let kind = if cancel {
-            open_worker::ResultKind::Prepared { bytes: Arc::new(fixture(1)), result: Box::new(Err(pdfcraft_render::OpenError::NeedsPassword)) }
+            open_worker::ResultKind::Prepared { bytes: Arc::new(fixture(1)), result: Box::new(Err(folio_render::OpenError::NeedsPassword)) }
         } else {
             open_worker::ResultKind::ReadFailed("synthetic read failure".into())
         };
@@ -935,7 +935,7 @@ fn password_retry_submits_with_priority_when_worker_queue_is_full() {
     let (gate, started, release, finished) = open_worker::prepare_gate();
     let worker = open_worker::OpenWorker::new(Some(gate)).expect("worker");
     let pdf = Arc::new(fixture(1));
-    let open_context = pdfcraft_engine::Session::new().open_context();
+    let open_context = folio_engine::Session::new().open_context();
 
     // Fill the worker queue to its limit while the gate holds the worker on the first job.
     let _first =
@@ -1006,9 +1006,9 @@ fn a_password_prompt_keeps_a_place_in_the_open_queue_for_its_retry() {
 /// A Word document built from the synthetic fixture (PdfCraft's own Word export).
 #[allow(clippy::expect_used)]
 fn synthetic_docx() -> Vec<u8> {
-    let mut session = pdfcraft_engine::Session::new();
+    let mut session = folio_engine::Session::new();
     let id = session.open("source.pdf", None, Arc::new(fixture(1)), None).expect("open the fixture");
-    session.get(id).expect("the fixture").export_office(pdfcraft_engine::compare::OfficeFormat::Docx)
+    session.get(id).expect("the fixture").export_office(folio_engine::compare::OfficeFormat::Docx)
 }
 
 /// File ▸ Open of a Word document: LibreOffice runs on the open worker, never on the frame
@@ -1050,7 +1050,7 @@ fn the_open_picker_defaults_to_pdf_and_offers_images_office_text_and_all_files()
     assert_eq!(names, ["PDF", "Images", "Office documents", "Text"]);
     let extensions = |name: &str| filters.iter().find(|(n, _)| n == name).map(|(_, e)| e.clone()).unwrap_or_default();
     assert_eq!(extensions("PDF"), ["pdf"]);
-    assert_eq!(extensions("Images"), pdfcraft_engine::IMAGE_EXTENSIONS);
+    assert_eq!(extensions("Images"), folio_engine::IMAGE_EXTENSIONS);
     assert!(["doc", "docx", "xls", "xlsx", "ppt", "pptx", "odt", "rtf"].iter().all(|e| extensions("Office documents").contains(e)));
-    assert_eq!(extensions("Text"), pdfcraft_engine::TEXT_EXTENSIONS);
+    assert_eq!(extensions("Text"), folio_engine::TEXT_EXTENSIONS);
 }

@@ -8,9 +8,9 @@
 use std::sync::{Arc, Mutex};
 
 use egui::{Align, Layout, RichText};
-use pdfcraft_engine::optimize::{Compatibility, Compression, ImageSettings, MonoCompression, MonoSettings, Preset, QUALITIES, Settings};
-use pdfcraft_engine::optimizer::{OptimizeStage, Optimized};
-use pdfcraft_engine::{DocId, EditError, Hidden, OptimizeReport};
+use folio_engine::optimize::{Compatibility, Compression, ImageSettings, MonoCompression, MonoSettings, Preset, QUALITIES, Settings};
+use folio_engine::optimizer::{OptimizeStage, Optimized};
+use folio_engine::{DocId, EditError, Hidden, OptimizeReport};
 
 use crate::theme::{self, Tokens};
 use crate::{PdfCraftApp, widgets};
@@ -303,7 +303,7 @@ pub(crate) fn body(ui: &mut egui::Ui, d: &mut OptimizeDraft, t: &Tokens) -> (boo
 
 /// Audit Space Usage: how the file's bytes are spent now, by kind of content (not what
 /// optimizing would save).
-pub(crate) fn audit_body(ui: &mut egui::Ui, rows: &[pdfcraft_engine::optimize::SpaceUse], t: &Tokens) -> bool {
+pub(crate) fn audit_body(ui: &mut egui::Ui, rows: &[folio_engine::optimize::SpaceUse], t: &Tokens) -> bool {
     ui.label(RichText::new(tl!("Space Audit")).font(crate::theme::semibold(18.0)));
     ui.add_space(4.0);
     audit_table(ui, rows, t);
@@ -315,7 +315,7 @@ pub(crate) fn audit_body(ui: &mut egui::Ui, rows: &[pdfcraft_engine::optimize::S
 
 /// The audit's explanation and its table: bytes and share of the file per kind of content.
 /// Shared by the Optimizer's Audit Space Usage and Properties ▸ Space Audit.
-pub(crate) fn audit_table(ui: &mut egui::Ui, rows: &[pdfcraft_engine::optimize::SpaceUse], t: &Tokens) {
+pub(crate) fn audit_table(ui: &mut egui::Ui, rows: &[folio_engine::optimize::SpaceUse], t: &Tokens) {
     use egui::{TextWrapMode, WidgetText};
     ui.label(RichText::new(tl!("What takes up the space in this file, by kind of content.")).color(t.text_muted));
     ui.add_space(8.0);
@@ -328,11 +328,8 @@ pub(crate) fn audit_table(ui: &mut egui::Ui, rows: &[pdfcraft_engine::optimize::
     for r in rows.iter().filter(|r| r.bytes > 0) {
         // "Patterns" also names the redaction search patterns ("模式"); the audit's PDF
         // graphics objects need their own key.
-        let category = if r.category == pdfcraft_engine::optimize::SpaceCategory::Patterns {
-            tl!("Patterns (graphics objects)")
-        } else {
-            tl!(r.category.label())
-        };
+        let category =
+            if r.category == folio_engine::optimize::SpaceCategory::Patterns { tl!("Patterns (graphics objects)") } else { tl!(r.category.label()) };
         table.push([text(RichText::new(category)), text(RichText::new(r.bytes.to_string())), text(RichText::new(format!("{:.2}%", r.percent)))]);
     }
     let total: u64 = rows.iter().map(|r| r.bytes).sum();
@@ -427,7 +424,7 @@ impl PdfCraftApp {
         if self.run_inline {
             work();
         } else if let Err(e) = std::thread::Builder::new().name("pdfcraft-optimize".into()).spawn(move || {
-            pdfcraft_engine::optimize::give_way_to_other_programs();
+            folio_engine::optimize::give_way_to_other_programs();
             work();
         }) {
             // No worker: report the failure instead of waiting for a result that never comes.

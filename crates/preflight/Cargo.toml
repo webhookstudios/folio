@@ -1,5 +1,5 @@
 [package]
-name = "pdfcraft-preflight"
+name = "folio-preflight"
 description = "Standards: verify PDF/A (ISO 19005) conformance and convert documents to PDF/A-2b or 3b"
 version.workspace = true
 edition.workspace = true
@@ -11,11 +11,11 @@ repository.workspace = true
 workspace = true
 
 [dependencies]
-craft-cms-v2 = { package = "craft-cms", version = "0.1.0", git = "https://github.com/storytold/craft-libs", rev = "8503f24cb845268f47f97e829491114fe9ad1bfa" }
+craft-cms-v2 = { package = "craft-cms", version = "0.1.0", git = "https://github.com/webhookstudios/craft-libs", rev = "8503f24cb845268f47f97e829491114fe9ad1bfa" }
 craft-xml = { workspace = true }
-pdfcraft-content = { workspace = true }
-pdfcraft-cos = { workspace = true }
-pdfcraft-model = { workspace = true }
+folio-content = { workspace = true }
+folio-cos = { workspace = true }
+folio-model = { workspace = true }
 
 [dev-dependencies]
 flate2 = { workspace = true }

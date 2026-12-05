@@ -46,14 +46,14 @@ impl PdfCraftApp {
     }
 
     /// The document whose page grid is showing and may take pages, if any.
-    fn grid_target(&self) -> Option<pdfcraft_engine::DocId> {
+    fn grid_target(&self) -> Option<folio_engine::DocId> {
         let view = self.active.and_then(|i| self.views.get(i)).filter(|v| v.organize)?;
         (self.dialog.is_none() && self.session.get(view.id)?.allows_assembly()).then_some(view.id)
     }
 
     /// The document whose Pages panel is under the pointer and may take pages, if any.
     #[cfg(not(target_arch = "wasm32"))]
-    fn panel_target(&self, ctx: &egui::Context) -> Option<pdfcraft_engine::DocId> {
+    fn panel_target(&self, ctx: &egui::Context) -> Option<folio_engine::DocId> {
         let view = self.active.and_then(|i| self.views.get(i))?;
         let pointer = ctx.input(|i| i.pointer.hover_pos())?;
         let over = view.pages_panel.is_some_and(|panel| panel.contains(pointer));

@@ -7,8 +7,8 @@
 //! (ISO 32000-2, 8.6.6.4), so they print on every plate, spot plates too; viewers show its
 //! four-ink alternate. The colour bars are process inks and stay DeviceCMYK.
 
-use pdfcraft_cos::{Dict, Document, Object};
-use pdfcraft_fonts::{literal, win_ansi};
+use folio_cos::{Dict, Document, Object};
+use folio_fonts::{literal, win_ansi};
 
 use crate::marks::{MarkKind, n};
 use crate::place::{END, add_resources, begin, check, page_list, place};
@@ -201,7 +201,7 @@ impl PrinterMarks {
                 info.push_str("  ");
                 info.push_str(self.date.trim());
             }
-            let info: String = info.chars().filter(|ch| pdfcraft_fonts::win_ansi_encodable(*ch)).collect();
+            let info: String = info.chars().filter(|ch| folio_fonts::win_ansi_encodable(*ch)).collect();
             c.push_str(&format!("BT /PCHelv {} Tf 1 0 0 1 {} {} Tm ", n(INFO_SIZE), n(x0 + LENGTH + GAP + 12.0), n(y0 - GAP - BAR)));
             c.push_str(&ascii_literal(&literal(&win_ansi(&info))));
             c.push_str(" Tj ET\n");

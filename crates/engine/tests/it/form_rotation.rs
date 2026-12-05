@@ -3,9 +3,9 @@
 
 use std::sync::Arc;
 
-use pdfcraft_cos::{Dict, Document, Object, SaveOptions, write_incremental};
-use pdfcraft_forms::{FieldProps, FieldValue, NewField, add_field, set_props, set_value};
-use pdfcraft_render::{PageRenderer, RenderConfig, RenderRequest, RequestKind};
+use folio_cos::{Dict, Document, Object, SaveOptions, write_incremental};
+use folio_forms::{FieldProps, FieldValue, NewField, add_field, set_props, set_value};
+use folio_render::{PageRenderer, RenderConfig, RenderRequest, RequestKind};
 
 fn one_page() -> Document {
     let mut doc = Document::new_empty();

@@ -26,7 +26,7 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use pdfcraft_render::{PageRenderer, RenderConfig, RenderRequest, RequestKind};
+use folio_render::{PageRenderer, RenderConfig, RenderRequest, RequestKind};
 
 /// `corpus/pdfjs/test/pdfs`, or `None` when nothing has been fetched.
 ///

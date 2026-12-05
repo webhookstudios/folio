@@ -4,9 +4,9 @@
 use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
-use pdfcraft_engine::Session;
-use pdfcraft_engine::actions::Step;
-use pdfcraft_ui_egui::PdfCraftApp;
+use folio_engine::Session;
+use folio_engine::actions::Step;
+use folio_ui_egui::PdfCraftApp;
 
 /// The Action Wizard's name, description and step-argument boxes are named by their labels.
 #[test]

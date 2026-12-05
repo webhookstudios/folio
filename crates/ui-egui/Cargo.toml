@@ -1,5 +1,5 @@
 [package]
-name = "pdfcraft-ui-egui"
+name = "folio-ui-egui"
 description = "The egui shell of PdfCraft"
 version.workspace = true
 edition.workspace = true
@@ -20,14 +20,14 @@ craft-i18n = { workspace = true }
 # Quit from the menus asks the window to close, so the unsaved-changes check runs; on macOS a window
 # close also quits through `terminate:` (the Touch Bar crash, #1136).
 craft-quit = { workspace = true, features = ["egui"] }
-pdfcraft-fonts = { workspace = true }
-pdfcraft-engine = { workspace = true }
-pdfcraft-cos = { workspace = true }
-pdfcraft-content = { workspace = true }
-pdfcraft-ocr = { workspace = true }
-pdfcraft-render = { workspace = true }
-pdfcraft-model = { workspace = true }
-pdfcraft-platform = { workspace = true }
+folio-fonts = { workspace = true }
+folio-engine = { workspace = true }
+folio-cos = { workspace = true }
+folio-content = { workspace = true }
+folio-ocr = { workspace = true }
+folio-render = { workspace = true }
+folio-model = { workspace = true }
+folio-platform = { workspace = true }
 egui = { workspace = true, features = ["bytemuck", "default_fonts", "monochrome_emoji_fonts"] }
 egui_extras = { workspace = true }
 # `glow` is always on: `eframe::App::on_exit` takes a GL context when that feature is enabled.
@@ -97,7 +97,7 @@ web-sys = { version = "0.3", features = ["Window", "Document", "Element", "HtmlE
 
 [dev-dependencies]
 craft-update = { workspace = true }
-pdfcraft-xfa = { workspace = true }
+folio-xfa = { workspace = true }
 # A content stream that inflates past the renderer's limits, for the cut-content notice test.
 flate2 = { workspace = true }
 egui_kittest = { workspace = true, features = ["eframe", "wgpu"] }
@@ -105,7 +105,7 @@ egui_kittest = { workspace = true, features = ["eframe", "wgpu"] }
 # be enabled on the test graph itself (a dependency's dev-features do not propagate).
 egui = { workspace = true, features = ["default_fonts", "monochrome_emoji_fonts"] }
 image = { version = "0.25", default-features = false }
-# Glyph-coverage test of the interface fonts; the same skrifa pdfcraft-fonts already uses.
+# Glyph-coverage test of the interface fonts; the same skrifa folio-fonts already uses.
 skrifa = "0.44"
 proptest = { workspace = true }
 

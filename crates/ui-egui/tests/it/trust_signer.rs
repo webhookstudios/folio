@@ -6,8 +6,8 @@
 use crate::support;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
-use pdfcraft_engine::SignatureStatus;
-use pdfcraft_ui_egui::{PdfCraftApp, SignStep};
+use folio_engine::SignatureStatus;
+use folio_ui_egui::{PdfCraftApp, SignStep};
 
 const FIXTURE: &[u8] = b"%PDF-1.7
 1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj
@@ -49,7 +49,7 @@ fn one_click_trust_stores_the_displayed_signer_not_the_embedded_root() {
     let mut h = harness(dir);
     // Sign with chain.p12, whose CMS embeds the signer's issuer chain (signer + self-signed root).
     let p12 = concat!(env!("CARGO_MANIFEST_DIR"), "/../sign/tests/data/chain.p12");
-    let id = pdfcraft_engine::sign::pkcs12::open(&std::fs::read(p12).unwrap(), "test").unwrap();
+    let id = folio_engine::sign::pkcs12::open(&std::fs::read(p12).unwrap(), "test").unwrap();
     let entry = h.state_mut().add_digital_id(p12, &id.certificate);
     h.state_mut().start_signing(0, None, None, None);
     {

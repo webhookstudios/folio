@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=Folio
+GenericName=PDF Editor
+Comment=Read, organize, combine, split and secure PDFs
+Exec=folio %U
+TryExec=folio
+Icon=io.github.webhookstudios.Folio
+Terminal=false
+StartupNotify=true
+StartupWMClass=io.github.webhookstudios.Folio
+Categories=Office;Viewer;
+Keywords=pdf;viewer;editor;annotate;sign;forms;merge;split;
+MimeType=application/pdf;

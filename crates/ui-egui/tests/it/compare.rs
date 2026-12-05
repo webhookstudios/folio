@@ -3,8 +3,8 @@
 
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
-use pdfcraft_engine::Session;
-use pdfcraft_ui_egui::{PdfCraftApp, RightPanel};
+use folio_engine::Session;
+use folio_ui_egui::{PdfCraftApp, RightPanel};
 
 #[test]
 fn compare_two_versions() {
@@ -40,9 +40,9 @@ fn compare_two_versions() {
     assert_eq!(h.state().views[old_i].compare_marks.len(), 2, "replaced words shaded on the old file too");
     assert!(h.state().views[old_i].flash.is_some(), "the old half jumped to the change");
     h.state_mut().views[i].zoom = 1.5;
-    h.state_mut().views[i].fit = pdfcraft_ui_egui::canvas::Fit::None;
+    h.state_mut().views[i].fit = folio_ui_egui::canvas::Fit::None;
     h.run_steps(3);
-    assert_eq!((h.state().views[old_i].zoom, h.state().views[old_i].fit), (1.5, pdfcraft_ui_egui::canvas::Fit::None), "the old half follows");
+    assert_eq!((h.state().views[old_i].zoom, h.state().views[old_i].fit), (1.5, folio_ui_egui::canvas::Fit::None), "the old half follows");
     h.get_by_label("New file only").click();
     h.run_steps(2);
     assert!(!h.state().compare.as_ref().unwrap().side_by_side);
@@ -104,10 +104,10 @@ fn text_and_visual_versions() -> (Vec<u8>, Vec<u8>) {
     let v1 = s.create_from_text("t", "Delivery within five days. Returns accepted.").unwrap().to_vec();
     let text = s.create_from_text("t", "Delivery within three days. Returns accepted.").unwrap();
     let id = s.open("v2.pdf", None, text, None).unwrap();
-    let square = pdfcraft_engine::Shape::Rectangle { rect: [100.0, 80.0, 300.0, 200.0] };
-    let style = pdfcraft_engine::Style::default_for(&square);
-    let new = pdfcraft_engine::NewAnnotation { page: 0, shape: square, style, contents: String::new(), author: "Ada".into() };
-    s.apply(id, pdfcraft_engine::Edit::AddAnnotation(new)).unwrap();
+    let square = folio_engine::Shape::Rectangle { rect: [100.0, 80.0, 300.0, 200.0] };
+    let style = folio_engine::Style::default_for(&square);
+    let new = folio_engine::NewAnnotation { page: 0, shape: square, style, contents: String::new(), author: "Ada".into() };
+    s.apply(id, folio_engine::Edit::AddAnnotation(new)).unwrap();
     (v1, s.save_bytes(id).unwrap().to_vec())
 }
 

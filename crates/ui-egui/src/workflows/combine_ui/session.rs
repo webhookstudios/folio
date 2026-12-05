@@ -287,7 +287,7 @@ impl PdfCraftApp {
                 Err(e) => {
                     // (The engine's message names the file, which the row already shows.)
                     let e = match e {
-                        pdfcraft_engine::EditError::Source(m) => m,
+                        folio_engine::EditError::Source(m) => m,
                         other => other.to_string(),
                     };
                     let why = e.strip_prefix(&format!("{name}: ")).unwrap_or(&e).to_string();

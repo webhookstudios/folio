@@ -3,7 +3,7 @@
 
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
-use pdfcraft_ui_egui::PdfCraftApp;
+use folio_ui_egui::PdfCraftApp;
 
 /// A one-page PDF with no embedded files, to attach to.
 const INNER: &[u8] = b"%PDF-1.7
@@ -231,7 +231,7 @@ fn editing_the_document_while_description_dialog_is_open_discards_its_stale_draf
     h.run_steps(2);
     assert!(
         h.state_mut()
-            .apply_edit(pdfcraft_engine::Edit::EditAttachmentDescription { key: "notes.txt".into(), description: Some("Changed elsewhere".into()) })
+            .apply_edit(folio_engine::Edit::EditAttachmentDescription { key: "notes.txt".into(), description: Some("Changed elsewhere".into()) })
     );
     h.get_by_label("OK").click();
     h.run_steps(3);

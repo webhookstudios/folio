@@ -1,5 +1,5 @@
 [package]
-name = "pdfcraft-oracle"
+name = "folio-oracle"
 description = "External oracle processes PdfCraft checks its own output against, and the rule that a missing one is loud"
 version.workspace = true
 edition.workspace = true

@@ -1,8 +1,8 @@
 //! Document font selection and contextual glyph save/reopen acceptance on synthetic PDFs.
 use crate::support;
-use pdfcraft_cos::{Dict, Document, Object, SaveOptions, Stream};
-use pdfcraft_engine::{BlockStyle, Edit, Session};
-use pdfcraft_render::{PageRenderer, RenderRequest};
+use folio_cos::{Dict, Document, Object, SaveOptions, Stream};
+use folio_engine::{BlockStyle, Edit, Session};
+use folio_render::{PageRenderer, RenderRequest};
 use std::sync::Arc;
 fn document() -> Arc<Vec<u8>> {
     let mut d = Document::new_empty();
@@ -34,7 +34,7 @@ fn document() -> Arc<Vec<u8>> {
     root.set(b"Pages".to_vec(), Object::Ref(pages));
     let root = d.add(Object::Dict(root));
     d.trailer_mut().set(b"Root".to_vec(), Object::Ref(root));
-    Arc::new(pdfcraft_cos::write_full(&d, &SaveOptions::default()).unwrap())
+    Arc::new(folio_cos::write_full(&d, &SaveOptions::default()).unwrap())
 }
 fn pixels(bytes: Arc<Vec<u8>>) -> Vec<u8> {
     let mut renderer = PageRenderer::new(bytes, Default::default());
@@ -86,11 +86,11 @@ fn contextual_arabic_marks_ligatures_and_mixed_bidi_keep_logical_text_after_reop
         exercise(std::fs::read(path).unwrap(), "سَلَام 123", "NotoSansArabic-Regular");
         return;
     }
-    let Some(font) = pdfcraft_fonts::document_arabic_font() else {
+    let Some(font) = folio_fonts::document_arabic_font() else {
         eprintln!("set CRAFT_FONTS_DIR to test full Arabic glyph programs");
         return;
     };
-    if pdfcraft_fonts::embedding::validate(font.bytes).is_err() {
+    if folio_fonts::embedding::validate(font.bytes).is_err() {
         eprintln!("set PDFCRAFT_TEST_ARABIC_FONT to an openly licensed static Noto Sans Arabic face");
         return;
     }

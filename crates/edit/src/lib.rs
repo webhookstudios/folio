@@ -22,8 +22,8 @@
 
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 
-use pdfcraft_cos::{Dict, Document, ObjRef, Object, Stream};
-use pdfcraft_fonts::helvetica_width;
+use folio_cos::{Dict, Document, ObjRef, Object, Stream};
+use folio_fonts::helvetica_width;
 
 #[derive(Debug, thiserror::Error, PartialEq)]
 pub enum EditError {
@@ -33,7 +33,7 @@ pub enum EditError {
     #[error("{0}")]
     Invalid(String),
     #[error("{0}")]
-    Cos(#[from] pdfcraft_cos::CosError),
+    Cos(#[from] folio_cos::CosError),
 }
 
 pub type Rgb = [f64; 3];

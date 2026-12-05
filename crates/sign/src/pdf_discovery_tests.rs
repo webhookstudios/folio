@@ -1,5 +1,5 @@
 use super::*;
-use pdfcraft_cos::{Algorithm, NewEncryption, XrefEntry, write_full, write_incremental};
+use folio_cos::{Algorithm, NewEncryption, XrefEntry, write_full, write_incremental};
 use std::sync::atomic::Ordering;
 
 const STAMP: &str = "<< /Type /Sig /SubFilter /ETSI.RFC3161 /ByteRange [0 1 2 1] >>";
@@ -23,7 +23,7 @@ fn fixture(extra: &[&str]) -> Document {
 }
 
 fn stamp() -> Dict {
-    pdfcraft_cos::Lexer::new(STAMP.as_bytes(), 0).object().unwrap().as_dict().unwrap().clone()
+    folio_cos::Lexer::new(STAMP.as_bytes(), 0).object().unwrap().as_dict().unwrap().clone()
 }
 
 fn scans(cache: &DigestCache) -> usize {

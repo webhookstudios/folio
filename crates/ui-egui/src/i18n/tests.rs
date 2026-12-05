@@ -385,7 +385,7 @@ fn ui_literals() -> std::collections::BTreeSet<String> {
 #[test]
 fn signature_appearance_labels_keep_their_separator() {
     needs_catalogs!();
-    let english = pdfcraft_engine::sign::AppearanceLabels::default();
+    let english = folio_engine::sign::AppearanceLabels::default();
     for lang in Lang::all().filter(|l| *l != Lang::EN) {
         for (field, label) in english.fields() {
             let said = tr(lang, label);
@@ -400,7 +400,7 @@ fn signature_appearance_labels_keep_their_separator() {
 /// and with BIZ UDPGothic Regular alone (the web build's only Japanese face).
 #[test]
 fn japanese_labels_have_glyphs() {
-    let craft = pdfcraft_fonts::ui_japanese_fonts();
+    let craft = folio_fonts::ui_japanese_fonts();
     let Some(web) = craft.iter().find(|f| f.family == "BIZ UDPGothic" && f.style == "Regular") else {
         eprintln!("skipping Japanese glyph checks: build with CRAFT_FONTS_DIR to run them");
         return;
@@ -410,7 +410,7 @@ fn japanese_labels_have_glyphs() {
     let web_name = web.name();
     let mut web_only = crate::theme::font_definitions();
     for family in web_only.families.values_mut() {
-        family.retain(|name| !pdfcraft_fonts::CRAFT_FONTS.iter().any(|face| face.name() == *name) || *name == web_name);
+        family.retain(|name| !folio_fonts::CRAFT_FONTS.iter().any(|face| face.name() == *name) || *name == web_name);
     }
     use egui::epaint::text::{Fonts, TextOptions};
     for (build, defs) in [("desktop", crate::theme::font_definitions()), ("web", web_only)] {
@@ -622,7 +622,7 @@ fn plural_forms_follow_the_rules_pdfcraft_had() {
     assert_eq!(plural_counts().map(|n| trn(Lang::EN, n, "1", "x")).filter(|s| s == "1").count(), 1);
     for info in LANGUAGES.iter().filter(|l| l.code != "en") {
         let rule = pdfcraft_plural_rule(info.code);
-        let pdfcraft_forms = (0..=1000).map(rule).max().unwrap_or(0) + 1;
+        let folio_forms = (0..=1000).map(rule).max().unwrap_or(0) + 1;
         // How many forms CLDR gives this language: the first form count whose row loads.
         let fixture = |forms: usize| {
             let row = (0..forms).map(|i| format!("F{i} {{n}}")).collect::<Vec<_>>().join("|");
@@ -630,9 +630,9 @@ fn plural_forms_follow_the_rules_pdfcraft_had() {
         };
         let (forms, lang) =
             (1..=6).map(|f| (f, fixture(f))).find(|(_, l)| trn(*l, 5, "{n} x", "{n} xs").starts_with('F')).expect("a form count loads");
-        if forms != pdfcraft_forms {
-            split.push((info.code, pdfcraft_forms, forms));
-            assert_eq!(pdfcraft_forms, 1, "{}: PdfCraft listed {pdfcraft_forms} forms, CLDR {forms}", info.code);
+        if forms != folio_forms {
+            split.push((info.code, folio_forms, forms));
+            assert_eq!(folio_forms, 1, "{}: PdfCraft listed {folio_forms} forms, CLDR {forms}", info.code);
             continue;
         }
         for n in plural_counts() {
@@ -723,11 +723,11 @@ fn spanish_keeps_the_holes_in_what_the_engine_says() {
     needs_catalogs!();
     let es = Lang::from_code("es").expect("es registered");
     let lists: [&[&str]; 5] = [
-        pdfcraft_engine::a11y::WORDINGS,
-        pdfcraft_engine::pdfa::WORDINGS,
-        pdfcraft_engine::sign::pdf::WORDINGS,
-        pdfcraft_engine::print::WORDINGS,
-        pdfcraft_engine::field_table::WORDINGS,
+        folio_engine::a11y::WORDINGS,
+        folio_engine::pdfa::WORDINGS,
+        folio_engine::sign::pdf::WORDINGS,
+        folio_engine::print::WORDINGS,
+        folio_engine::field_table::WORDINGS,
     ];
     for wording in lists.into_iter().flatten() {
         let said = tr(es, wording);
@@ -791,7 +791,7 @@ fn contextual_labels_fall_back_to_the_plain_translation() {
 /// it; Telugu labels must not need a Japanese or Arabic face).
 #[test]
 fn telugu_labels_have_glyphs() {
-    let telugu: Vec<String> = pdfcraft_fonts::ui_telugu_fonts().iter().map(|f| f.name()).collect();
+    let telugu: Vec<String> = folio_fonts::ui_telugu_fonts().iter().map(|f| f.name()).collect();
     if telugu.is_empty() {
         eprintln!("skipping Telugu glyph checks: build with CRAFT_FONTS_DIR and a Telugu face to run them");
         return;
@@ -801,7 +801,7 @@ fn telugu_labels_have_glyphs() {
     let labels: String = translations("te").chars().chain(te.name().chars()).filter(|c| !c.is_control()).collect();
     let mut telugu_only = crate::theme::font_definitions();
     for family in telugu_only.families.values_mut() {
-        family.retain(|name| !pdfcraft_fonts::CRAFT_FONTS.iter().any(|face| face.name() == *name) || telugu.contains(name));
+        family.retain(|name| !folio_fonts::CRAFT_FONTS.iter().any(|face| face.name() == *name) || telugu.contains(name));
     }
     use egui::epaint::text::{Fonts, TextOptions};
     for (build, defs) in [("all faces", crate::theme::font_definitions()), ("Telugu face only", telugu_only)] {
@@ -1408,7 +1408,7 @@ fn plural_fixture(code: &'static str, forms: usize) -> impl Fn(u64) -> usize {
 /// it; Arabic labels must not need a Japanese face).
 #[test]
 fn arabic_labels_have_glyphs() {
-    let faces: Vec<String> = pdfcraft_fonts::ui_arabic_fonts().iter().map(|f| f.name()).collect();
+    let faces: Vec<String> = folio_fonts::ui_arabic_fonts().iter().map(|f| f.name()).collect();
     if faces.is_empty() {
         eprintln!("skipping Arabic glyph checks: build with CRAFT_FONTS_DIR and an Arabic face to run them");
         return;
@@ -1418,7 +1418,7 @@ fn arabic_labels_have_glyphs() {
     let labels: String = translations("ar").chars().chain(ar.name().chars()).filter(|c| !c.is_control()).collect();
     let mut arabic_only = crate::theme::font_definitions();
     for family in arabic_only.families.values_mut() {
-        family.retain(|name| !pdfcraft_fonts::CRAFT_FONTS.iter().any(|face| face.name() == *name) || faces.contains(name));
+        family.retain(|name| !folio_fonts::CRAFT_FONTS.iter().any(|face| face.name() == *name) || faces.contains(name));
     }
     use egui::epaint::text::{Fonts, TextOptions};
     for (build, defs) in [("all faces", crate::theme::font_definitions()), ("Arabic face only", arabic_only)] {
@@ -1461,7 +1461,7 @@ fn unused_id_rows() -> String {
             if id == "language.name" {
                 continue;
             }
-            let Some(command) = pdfcraft_engine::commands::command(&id) else {
+            let Some(command) = folio_engine::commands::command(&id) else {
                 out.push(format!("{}: @id {id:?} names a command PdfCraft doesn't have", lang.code()));
                 continue;
             };
@@ -1486,31 +1486,31 @@ fn english_keys() -> std::collections::BTreeSet<(String, String)> {
     let mut add = |s: &str| {
         plain.insert(s.to_string());
     };
-    for command in pdfcraft_engine::commands::COMMANDS {
+    for command in folio_engine::commands::COMMANDS {
         add(command.label);
         command.menu.into_iter().for_each(&mut add);
     }
-    for group in pdfcraft_engine::catalog::TOOL_GROUPS {
+    for group in folio_engine::catalog::TOOL_GROUPS {
         add(group.label);
         for section in group.sections {
             add(section.title);
             section.items.iter().for_each(|item| add(item.label));
         }
     }
-    pdfcraft_engine::catalog::TOOL_CATEGORIES.iter().for_each(|category| add(category.label));
+    folio_engine::catalog::TOOL_CATEGORIES.iter().for_each(|category| add(category.label));
     let engine: [&[&str]; 9] = [
-        pdfcraft_engine::a11y::WORDINGS,
-        pdfcraft_engine::a11y::REPORT_WORDS,
-        pdfcraft_engine::pdfa::WORDINGS,
-        pdfcraft_engine::sign::pdf::WORDINGS,
-        pdfcraft_engine::sign::pdf::kind::ALL,
-        pdfcraft_engine::print::WORDINGS,
-        pdfcraft_engine::EDIT_LABELS,
-        pdfcraft_engine::BATCH_LABELS,
-        pdfcraft_engine::field_table::WORDINGS,
+        folio_engine::a11y::WORDINGS,
+        folio_engine::a11y::REPORT_WORDS,
+        folio_engine::pdfa::WORDINGS,
+        folio_engine::sign::pdf::WORDINGS,
+        folio_engine::sign::pdf::kind::ALL,
+        folio_engine::print::WORDINGS,
+        folio_engine::EDIT_LABELS,
+        folio_engine::BATCH_LABELS,
+        folio_engine::field_table::WORDINGS,
     ];
     engine.into_iter().flatten().for_each(|s| add(s));
-    pdfcraft_engine::sign::AppearanceLabels::default().fields().into_iter().for_each(|(_, label)| add(label));
+    folio_engine::sign::AppearanceLabels::default().fields().into_iter().for_each(|(_, label)| add(label));
     crate::credits::NameMode::ALL.iter().for_each(|mode| add(mode.label()));
     for key in crate::credits::SortKey::ALL {
         let (label, header) = key.label();
@@ -1585,11 +1585,11 @@ const REPORT_END: &str = "=== end of translation gaps ===";
 #[test]
 fn date_languages_are_the_interface_languages() {
     let interface: Vec<&str> = LANGUAGES.iter().map(|l| l.code).collect();
-    let dates: Vec<&str> = pdfcraft_engine::dates::DATE_LANGUAGES.iter().map(|l| l.code).collect();
+    let dates: Vec<&str> = folio_engine::dates::DATE_LANGUAGES.iter().map(|l| l.code).collect();
     assert_eq!(dates, interface);
     needs_catalogs!();
     let interface: Vec<(&str, &str)> = Lang::all().map(|l| (l.code(), l.name())).collect();
-    let dates: Vec<(&str, &str)> = pdfcraft_engine::dates::DATE_LANGUAGES.iter().map(|l| (l.code, l.name)).collect();
+    let dates: Vec<(&str, &str)> = folio_engine::dates::DATE_LANGUAGES.iter().map(|l| (l.code, l.name)).collect();
     assert_eq!(dates, interface);
 }
 

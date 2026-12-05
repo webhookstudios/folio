@@ -69,7 +69,7 @@ pub const ACTION_KINDS: [&str; 8] = [
 /// Actions tab: the action being added.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ActionDraft {
-    pub trigger: pdfcraft_engine::FieldTrigger,
+    pub trigger: folio_engine::FieldTrigger,
     pub kind: usize,
     /// The script, URL, field names (comma-separated), menu item or page number.
     pub text: String,
@@ -77,13 +77,13 @@ pub struct ActionDraft {
 
 impl Default for ActionDraft {
     fn default() -> Self {
-        ActionDraft { trigger: pdfcraft_engine::FieldTrigger::MouseUp, kind: 0, text: String::new() }
+        ActionDraft { trigger: folio_engine::FieldTrigger::MouseUp, kind: 0, text: String::new() }
     }
 }
 
 impl ActionDraft {
-    pub fn action(&self) -> Result<pdfcraft_engine::FieldAction, String> {
-        use pdfcraft_engine::FieldAction as A;
+    pub fn action(&self) -> Result<folio_engine::FieldAction, String> {
+        use folio_engine::FieldAction as A;
         let t = self.text.trim();
         let names = || t.split(',').map(str::trim).filter(|s| !s.is_empty()).map(str::to_string).collect::<Vec<_>>();
         Ok(match self.kind {
@@ -137,7 +137,7 @@ pub struct FieldDraft {
     pub rotation: i64,
     pub look: Option<FieldLook>,
     /// Check boxes and radio buttons: the mark when on (Options tab).
-    pub check_style: Option<pdfcraft_engine::CheckStyle>,
+    pub check_style: Option<folio_engine::CheckStyle>,
     pub format: Format,
     pub validate: Validate,
     pub calculate: Calculate,
@@ -147,13 +147,13 @@ pub struct FieldDraft {
     /// Every other field's name (the Calculate tab picks from them).
     pub others: Vec<String>,
     /// Actions tab: each trigger's action, and the one being added.
-    pub actions: Vec<(pdfcraft_engine::FieldTrigger, pdfcraft_engine::FieldAction)>,
+    pub actions: Vec<(folio_engine::FieldTrigger, folio_engine::FieldAction)>,
     pub new_action: ActionDraft,
     /// Actions tab: the trigger whose script `new_action` is editing (Edit), if any.
-    pub editing: Option<pdfcraft_engine::FieldTrigger>,
+    pub editing: Option<folio_engine::FieldTrigger>,
     /// Actions tab: how many actions the document chains after each trigger's first one. They are
     /// kept when that first action is replaced.
-    pub chained: Vec<(pdfcraft_engine::FieldTrigger, usize)>,
+    pub chained: Vec<(folio_engine::FieldTrigger, usize)>,
     pub(super) original: Box<Option<FieldDraft>>,
 }
 
@@ -194,8 +194,8 @@ impl FieldDraft {
             tooltip: f.tooltip.clone().unwrap_or_default(),
             caption: f.widgets.get(widget).and_then(|w| w.caption.clone()).unwrap_or_default(),
             read_only: f.read_only(),
-            required: f.has(pdfcraft_engine::field_flags::REQUIRED),
-            multiline: f.has(pdfcraft_engine::field_flags::MULTILINE),
+            required: f.has(folio_engine::field_flags::REQUIRED),
+            multiline: f.has(folio_engine::field_flags::MULTILINE),
             limit: f.max_len.is_some(),
             max_len: f.max_len.unwrap_or(0),
             options: f.options.iter().map(|(_, d)| d.clone()).collect(),
@@ -294,7 +294,7 @@ impl FieldDraft {
 
 /// The `/Ff` bits the Options tab edits.
 const OPTION_FLAGS: [u32; 10] = {
-    use pdfcraft_engine::field_flags as ff;
+    use folio_engine::field_flags as ff;
     [
         ff::DO_NOT_SCROLL,
         ff::RICH_TEXT,

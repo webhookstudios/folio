@@ -1,5 +1,5 @@
 [package]
-name = "pdfcraft-geom"
+name = "folio-geom"
 description = "Geometry primitives for PdfCraft (points, rects, page transforms)"
 version.workspace = true
 edition.workspace = true

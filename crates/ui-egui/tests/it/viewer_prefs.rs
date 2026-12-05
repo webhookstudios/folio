@@ -4,9 +4,9 @@
 
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
-use pdfcraft_ui_egui::PdfCraftApp;
-use pdfcraft_ui_egui::canvas::Fit;
-use pdfcraft_ui_egui::viewer_prefs::HiddenInterface;
+use folio_ui_egui::PdfCraftApp;
+use folio_ui_egui::canvas::Fit;
+use folio_ui_egui::viewer_prefs::HiddenInterface;
 
 /// Two 200 × 300 pages; `catalog` is added to the catalog dictionary.
 fn fixture(catalog: &str) -> Vec<u8> {
@@ -243,7 +243,7 @@ fn always_default_view_wins_over_a_remembered_view() {
     assert!(app.restore_last_view);
     app.open_bytes("x.pdf", Some(path), fixture("/PageLayout /SinglePage")).unwrap();
     let v = &app.views[0];
-    assert_eq!((v.fit, v.layout, v.continuous(), v.current), (Fit::Width, pdfcraft_ui_egui::canvas::PageLayout::Single, true, 1));
+    assert_eq!((v.fit, v.layout, v.continuous(), v.current), (Fit::Width, folio_ui_egui::canvas::PageLayout::Single, true, 1));
 }
 
 /// The last `InnerSize` and `OuterPosition` asked for over `frames` frames.

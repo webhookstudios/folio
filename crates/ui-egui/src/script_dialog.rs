@@ -1,6 +1,6 @@
 //! Script prompts suspend the document worker, never the egui event loop.
 use crate::PdfCraftApp;
-use pdfcraft_engine::{
+use folio_engine::{
     DocId,
     js::{InteractiveEvent, JsOutput, MenuItem, PendingScript, Prompt},
 };
@@ -49,8 +49,8 @@ fn reply_to_prompt(ctx: &egui::Context, pending: &mut Pending, answer: Option<St
             match prompt {
                 Prompt::Alert(m) => Some(
                     match m.buttons {
-                        pdfcraft_engine::js::MessageButtons::Ok => "1",
-                        pdfcraft_engine::js::MessageButtons::YesNo => "3",
+                        folio_engine::js::MessageButtons::Ok => "1",
+                        folio_engine::js::MessageButtons::YesNo => "3",
                         _ => "2",
                     }
                     .into(),
@@ -76,11 +76,7 @@ impl PdfCraftApp {
     pub(crate) fn start_link_script(&mut self, id: DocId, page: usize, index: usize) {
         self.start_script_with(id, |s| s.start_link_javascript(id, page, index));
     }
-    fn start_script_with(
-        &mut self,
-        id: DocId,
-        start: impl FnOnce(&mut pdfcraft_engine::Session) -> Result<PendingScript, pdfcraft_engine::EditError>,
-    ) {
+    fn start_script_with(&mut self, id: DocId, start: impl FnOnce(&mut folio_engine::Session) -> Result<PendingScript, folio_engine::EditError>) {
         if self.script_pending.is_some() {
             self.notify("Another form script is active; this click was not run");
             return;
@@ -237,7 +233,7 @@ impl PdfCraftApp {
                         ui.label(title);
                     }
                     ui.label(&message.text);
-                    use pdfcraft_engine::js::MessageButtons as B;
+                    use folio_engine::js::MessageButtons as B;
                     ui.horizontal(|ui| match message.buttons {
                         B::Ok | B::OkCancel => {
                             if ui.button(tl!("OK")).clicked() {
@@ -382,7 +378,7 @@ mod review13_ui_tests {
             if request.contains("SaveAs") {
                 assert_eq!(app.active_ids().unwrap().1, new, "Save As need not change the comparison tab");
                 assert_eq!(app.session.get(old).unwrap().path.as_deref(), saved.to_str());
-                let mut reopened = pdfcraft_engine::Session::new();
+                let mut reopened = folio_engine::Session::new();
                 let id = reopened.open("saved.pdf", None, std::sync::Arc::new(std::fs::read(&saved).unwrap()), None).unwrap();
                 assert_eq!(reopened.get(id).unwrap().info.pages.len(), 2, "the saved file is the two-page source, not the one-page active file");
             } else if request == "print();" {
@@ -408,15 +404,15 @@ mod review13_ui_tests {
         app.session
             .apply(
                 id,
-                pdfcraft_engine::Edit::AddField {
+                folio_engine::Edit::AddField {
                     page: 1,
                     rect: [20.0, 20.0, 120.0, 40.0],
-                    kind: pdfcraft_engine::NewField::Text { multiline: false },
+                    kind: folio_engine::NewField::Text { multiline: false },
                     name: Some("later".into()),
                 },
             )
             .unwrap();
-        app.handle_js(id, JsOutput { requests: vec![pdfcraft_engine::js::Request::Focus("later".into())], ..Default::default() });
+        app.handle_js(id, JsOutput { requests: vec![folio_engine::js::Request::Focus("later".into())], ..Default::default() });
         let view = app.views.iter().find(|v| v.id == id).unwrap();
         assert_eq!(view.current, 1);
         assert_eq!(view.forms.focus.as_ref().unwrap().name, "later");

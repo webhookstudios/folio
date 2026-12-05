@@ -1,5 +1,5 @@
 [package]
-name = "pdfcraft-engine"
+name = "folio-engine"
 description = "PdfCraft engine façade: session, documents, command/tool catalogue"
 version.workspace = true
 edition.workspace = true
@@ -11,32 +11,32 @@ workspace = true
 [dependencies]
 craft-docpath = { workspace = true }
 craft-image-codecs = { workspace = true }
-pdfcraft-measure = { workspace = true }
+folio-measure = { workspace = true }
 image = { version = "0.25", default-features = false }
-pdfcraft-render = { workspace = true }
-pdfcraft-cos = { workspace = true }
-pdfcraft-organize = { workspace = true }
-pdfcraft-annot = { workspace = true }
-pdfcraft-forms = { workspace = true }
-pdfcraft-xfa = { workspace = true }
-pdfcraft-edit = { workspace = true }
-pdfcraft-content = { workspace = true }
-pdfcraft-audit = { workspace = true }
-pdfcraft-redact = { workspace = true }
-pdfcraft-print = { workspace = true }
-pdfcraft-xfdf = { workspace = true }
-pdfcraft-sign = { workspace = true }
-pdfcraft-optimize = { workspace = true }
-pdfcraft-a11y = { workspace = true }
-pdfcraft-ocr = { workspace = true }
-pdfcraft-js = { workspace = true }
-pdfcraft-compare = { workspace = true }
-pdfcraft-preflight = { workspace = true }
-pdfcraft-export = { workspace = true }
-pdfcraft-fonts = { workspace = true }
-pdfcraft-create = { workspace = true }
-pdfcraft-model = { workspace = true }
-pdfcraft-geom = { workspace = true }
+folio-render = { workspace = true }
+folio-cos = { workspace = true }
+folio-organize = { workspace = true }
+folio-annot = { workspace = true }
+folio-forms = { workspace = true }
+folio-xfa = { workspace = true }
+folio-edit = { workspace = true }
+folio-content = { workspace = true }
+folio-audit = { workspace = true }
+folio-redact = { workspace = true }
+folio-print = { workspace = true }
+folio-xfdf = { workspace = true }
+folio-sign = { workspace = true }
+folio-optimize = { workspace = true }
+folio-a11y = { workspace = true }
+folio-ocr = { workspace = true }
+folio-js = { workspace = true }
+folio-compare = { workspace = true }
+folio-preflight = { workspace = true }
+folio-export = { workspace = true }
+folio-fonts = { workspace = true }
+folio-create = { workspace = true }
+folio-model = { workspace = true }
+folio-geom = { workspace = true }
 thiserror = { workspace = true }
 # Already in the graph (url and idna through webbrowser, icu_properties through boa): they show
 # the host of a document's link the way the browser reads it (links::display_host).
@@ -63,6 +63,6 @@ getrandom = { version = "0.4", features = ["wasm_js"] }
 # Synthetic printer profiles for the app-managed print colour tests.
 craft-cms = { workspace = true }
 craft-tiff = { workspace = true }
-pdfcraft-testkit = { workspace = true }
+folio-testkit = { workspace = true }
 # JBIG2 fixtures (`encode_jbig2_generic`).
-pdfcraft-filters = { workspace = true }
+folio-filters = { workspace = true }

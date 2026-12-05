@@ -54,7 +54,7 @@ mod b64 {
 
 /// The Stamp tool on one page: a click that nobody holds (`free`) places stamp `kind` centred on
 /// it, upright as the page is shown. `true` once one is placed.
-pub(crate) fn place(cx: PageToolContext<'_>, kind: pdfcraft_engine::StampKind, by_line: &str, author: &str, free: bool, view: &mut DocView) -> bool {
+pub(crate) fn place(cx: PageToolContext<'_>, kind: folio_engine::StampKind, by_line: &str, author: &str, free: bool, view: &mut DocView) -> bool {
     let PageToolContext { resp, xf, ptr, page, info, .. } = cx;
     let (Some(p), Some(page_info)) = (ptr.within(xf.rect), info.pages.get(page)) else { return false };
     view.cursor.claim(Layer::ToolArea, egui::CursorIcon::Crosshair);
@@ -66,11 +66,11 @@ pub(crate) fn place(cx: PageToolContext<'_>, kind: pdfcraft_engine::StampKind, b
     let a = page_info.view_to_user((f64::from(vx) - w / 2.0) as f32, (f64::from(vy) - h / 2.0) as f32);
     let b = page_info.view_to_user((f64::from(vx) + w / 2.0) as f32, (f64::from(vy) + h / 2.0) as f32);
     let rect = [f64::from(a[0].min(b[0])), f64::from(a[1].min(b[1])), f64::from(a[0].max(b[0])), f64::from(a[1].max(b[1]))];
-    let by = (kind.group() == pdfcraft_engine::StampGroup::Dynamic).then(|| by_line.to_owned());
-    let shape = pdfcraft_engine::Shape::Stamp { rect, stamp: kind, by };
-    view.pending_edit = Some(pdfcraft_engine::Edit::AddAnnotation(pdfcraft_engine::NewAnnotation {
+    let by = (kind.group() == folio_engine::StampGroup::Dynamic).then(|| by_line.to_owned());
+    let shape = folio_engine::Shape::Stamp { rect, stamp: kind, by };
+    view.pending_edit = Some(folio_engine::Edit::AddAnnotation(folio_engine::NewAnnotation {
         page,
-        style: pdfcraft_engine::Style::default_for(&shape),
+        style: folio_engine::Style::default_for(&shape),
         shape,
         contents: String::new(),
         author: author.to_owned(),
@@ -98,11 +98,11 @@ pub(crate) fn place_custom(
     let (vx, vy) = xf.screen_to_view(p);
     let u = page_info.view_to_user(vx, vy);
     let (x, y) = (f64::from(u[0]), f64::from(u[1]));
-    view.pending_edit = Some(pdfcraft_engine::Edit::AddCustomStamp {
+    view.pending_edit = Some(folio_engine::Edit::AddCustomStamp {
         page,
         rect: [x, y, x, y],
         name: stamp.name.clone(),
-        file: pdfcraft_engine::MarkFile { name: stamp.file.clone(), bytes: stamp.data.clone(), page: stamp.page },
+        file: folio_engine::MarkFile { name: stamp.file.clone(), bytes: stamp.data.clone(), page: stamp.page },
         author: author.to_owned(),
         line: line.clone(),
     });
@@ -156,7 +156,7 @@ pub(crate) fn create_body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens) 
     // A dynamic stamp (#1741): a line under the picture, filled in when it is placed.
     ui.add(widgets::checkbox(&mut d.dynamic, tl!("Add a line filled in when the stamp is placed")));
     if d.dynamic {
-        ui.add(crate::widgets::line(&mut d.line).desired_width(320.0).char_limit(pdfcraft_engine::MAX_STAMP_LINE));
+        ui.add(crate::widgets::line(&mut d.line).desired_width(320.0).char_limit(folio_engine::MAX_STAMP_LINE));
         ui.label(egui::RichText::new(tl!("{name}, {date} and {time} become your name, the date and the time.")).small().color(t.text_muted));
     }
     ui.add_space(12.0);

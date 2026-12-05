@@ -3,7 +3,7 @@
 use crate::file_filter::AddFilterAnyCase as _;
 use crate::{LeftPanel, PdfCraftApp, QuickTool, canvas::DocView, page_cursor::Layer, theme::Tokens, widgets};
 use egui::{Color32, Pos2, Stroke};
-use pdfcraft_engine::{
+use folio_engine::{
     Document, Edit, Style,
     measure::{self, Kind, NewMeasurement, PageUnit, Point, Reading, Scale},
 };
@@ -779,7 +779,7 @@ mod tests {
     #[test]
     fn only_a_small_file_is_read_for_snapping_on_the_window_thread() {
         let ctx = egui::Context::default();
-        let mut session = pdfcraft_engine::Session::new();
+        let mut session = folio_engine::Session::new();
 
         let small = session.open_new("small.pdf", std::sync::Arc::new(lined_pdf(10))).unwrap();
         let mut state = MeasureView::default();
@@ -811,7 +811,7 @@ mod tests {
         let pdf = lined_pdf(lines);
         assert!(pdf.len() < SNAP_SMALL_FILE);
         let ctx = egui::Context::default();
-        let mut session = pdfcraft_engine::Session::new();
+        let mut session = folio_engine::Session::new();
         let id = session.open_new("small.pdf", std::sync::Arc::new(pdf)).unwrap();
         let doc = session.get(id).unwrap();
         let mut state = MeasureView::default();
@@ -830,7 +830,7 @@ mod tests {
     #[test]
     fn only_one_snapping_read_runs_at_a_time() {
         let ctx = egui::Context::default();
-        let mut session = pdfcraft_engine::Session::new();
+        let mut session = folio_engine::Session::new();
         let id = session.open_new("big.pdf", std::sync::Arc::new(lined_pdf(SNAP_SMALL_FILE / 20 + 1))).unwrap();
         let doc = session.get(id).unwrap();
         let (sender, receiver) = std::sync::mpsc::channel();
@@ -847,7 +847,7 @@ mod tests {
     #[test]
     fn a_snapping_read_that_stops_is_an_error() {
         let ctx = egui::Context::default();
-        let mut session = pdfcraft_engine::Session::new();
+        let mut session = folio_engine::Session::new();
         let id = session.open_new("small.pdf", std::sync::Arc::new(lined_pdf(10))).unwrap();
         let doc = session.get(id).unwrap();
         let (sender, receiver) = std::sync::mpsc::channel();
@@ -861,7 +861,7 @@ mod tests {
     #[test]
     fn the_reading_message_goes_when_the_drawing_is_read() {
         let ctx = egui::Context::default();
-        let mut session = pdfcraft_engine::Session::new();
+        let mut session = folio_engine::Session::new();
         let id = session.open_new("small.pdf", std::sync::Arc::new(lined_pdf(10))).unwrap();
         let doc = session.get(id).unwrap();
         let mut state = MeasureView { error: Some(tl!("Reading the drawing for snapping…").into()), ..MeasureView::default() };

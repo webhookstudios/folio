@@ -7,8 +7,8 @@
 //! bold, italic and bold italic, in WinAnsiEncoding): a font that isn't one of them is drawn in
 //! Helvetica, as before. Symbol and ZapfDingbats are not text faces for this purpose.
 
-use pdfcraft_cos::{Dict, Document, Object};
-use pdfcraft_fonts::{Std14, Std14Match as Match};
+use folio_cos::{Dict, Document, Object};
+use folio_fonts::{Std14, Std14Match as Match};
 
 use crate::Rgb;
 use crate::appearance::parse_da;
@@ -332,7 +332,7 @@ fn css_color(v: &str) -> Option<Rgb> {
 
 #[cfg(test)]
 mod tests {
-    use pdfcraft_cos::PdfString;
+    use folio_cos::PdfString;
 
     use super::*;
 

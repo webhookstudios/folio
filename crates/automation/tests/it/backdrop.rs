@@ -3,7 +3,7 @@
 
 use std::path::PathBuf;
 
-use pdfcraft_automation::{Automation, Content};
+use folio_automation::{Automation, Content};
 use serde_json::{Value, json};
 
 /// Two 200 × 100 pt pages saying "Hi": page 1 on a white fill of its own (as browsers write),
@@ -154,10 +154,10 @@ fn secret_pdf(tag: Option<&str>) -> Vec<u8> {
 
 /// Every stream of a saved file, decoded, joined: what anyone reading the file can recover.
 fn every_stream(path: &std::path::Path) -> String {
-    let doc = pdfcraft_cos::Document::open(std::sync::Arc::new(std::fs::read(path).unwrap())).unwrap();
+    let doc = folio_cos::Document::open(std::sync::Arc::new(std::fs::read(path).unwrap())).unwrap();
     doc.scan_objects()
         .filter_map(|(_, o)| match &*o {
-            pdfcraft_cos::Object::Stream(s) => Some(String::from_utf8_lossy(&s.decoded().unwrap_or_default()).into_owned()),
+            folio_cos::Object::Stream(s) => Some(String::from_utf8_lossy(&s.decoded().unwrap_or_default()).into_owned()),
             _ => None,
         })
         .collect::<Vec<_>>()

@@ -104,7 +104,7 @@ pub fn xps_driver(printer: &str) -> Option<bool> {
 /// Whether `printer`'s driver is a GDI (v3) one, which the XPS print API reaches through Windows'
 /// XPS-to-GDI conversion: a page with transparency prints there with halos, as black boxes or not
 /// at all (#5838, #5940, #6155), so the copy for it has its transparent sheets flattened first
-/// (`pdfcraft_engine::spooler::spooler_copy`). False when that can't be told.
+/// (`folio_engine::spooler::spooler_copy`). False when that can't be told.
 pub fn gdi_driver(printer: &str) -> bool {
     xps_driver(printer) == Some(false)
 }

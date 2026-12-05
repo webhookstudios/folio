@@ -6,7 +6,7 @@
 //! Hand-written PDF skeletons and the save/reopen helpers these tests share.
 //!
 //! The shape follows `crates/annot/src/tests.rs::fixture`: build the bytes of a small
-//! cross-referenced PDF by hand, open it with `pdfcraft_cos::Document::open`, and let
+//! cross-referenced PDF by hand, open it with `folio_cos::Document::open`, and let
 //! `pdfcraft-annot` add comments through its public API. Doing it this way (rather than
 //! constructing a `Document` in memory) matters for these tests: the file has a real
 //! cross-reference chain, so `write_incremental` takes its genuine incremental path instead of
@@ -25,7 +25,7 @@
 
 use std::sync::Arc;
 
-use pdfcraft_cos::{Dict, Document, Object, SaveOptions, write_full, write_incremental};
+use folio_cos::{Dict, Document, Object, SaveOptions, write_full, write_incremental};
 
 /// Which writer path a round trip should take.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
@@ -143,7 +143,7 @@ pub fn page_object_numbers(doc: &Document) -> Vec<u32> {
     out
 }
 
-fn collect_pages(doc: &Document, node: pdfcraft_cos::ObjRef, seen: &mut std::collections::HashSet<pdfcraft_cos::ObjRef>, out: &mut Vec<u32>) {
+fn collect_pages(doc: &Document, node: folio_cos::ObjRef, seen: &mut std::collections::HashSet<folio_cos::ObjRef>, out: &mut Vec<u32>) {
     // `seen` bounds the walk, so a cyclic page tree visits each node once and cannot recurse forever.
     if !seen.insert(node) || seen.len() > 10_000 {
         return;
@@ -166,7 +166,7 @@ fn collect_pages(doc: &Document, node: pdfcraft_cos::ObjRef, seen: &mut std::col
 /// The raw entries of page `page`'s `/Annots`, in array order (references or inline dictionaries).
 pub fn annot_entries(doc: &Document, page: usize) -> Vec<Object> {
     let num = *page_object_numbers(doc).get(page).expect("the page exists");
-    let d = doc.get(pdfcraft_cos::ObjRef::new(num, 0));
+    let d = doc.get(folio_cos::ObjRef::new(num, 0));
     let Some(a) = d.as_dict().and_then(|d| d.get(b"Annots").map(|a| doc.resolve(a))) else { return Vec::new() };
     a.as_array().cloned().unwrap_or_default()
 }

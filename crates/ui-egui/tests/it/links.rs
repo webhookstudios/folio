@@ -3,8 +3,8 @@
 
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
-use pdfcraft_engine::links;
-use pdfcraft_ui_egui::{Dialog, PdfCraftApp};
+use folio_engine::links;
+use folio_ui_egui::{Dialog, PdfCraftApp};
 
 fn harness(setup: impl FnOnce(&mut PdfCraftApp) + 'static) -> Harness<'static, PdfCraftApp> {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |_cc| {
@@ -61,7 +61,7 @@ fn help_commands_open_folio_repo() {
         assert!(h.state_mut().execute(l.command), "{}", l.command);
         assert_eq!(h.state().last_opened_url.as_deref(), Some("https://github.com/webhookstudios/folio"));
         let expected_menu = (l.command != "help.discord").then_some("Help");
-        assert_eq!(pdfcraft_engine::commands::command(l.command).unwrap().menu, expected_menu);
+        assert_eq!(folio_engine::commands::command(l.command).unwrap().menu, expected_menu);
     }
 }
 

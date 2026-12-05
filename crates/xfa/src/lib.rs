@@ -23,7 +23,7 @@ pub mod text;
 mod traverse;
 mod xml;
 
-use pdfcraft_cos::Document;
+use folio_cos::Document;
 
 /// The deepest element nesting accepted before an XML document reaches the parser.
 ///
@@ -121,7 +121,7 @@ pub enum XfaError {
     #[error("{0}")]
     TooLarge(String),
     #[error("{0}")]
-    Cos(#[from] pdfcraft_cos::CosError),
+    Cos(#[from] folio_cos::CosError),
 }
 
 /// What laying out a form produced.

@@ -3,7 +3,7 @@
 //! "SECRET" is drawn from the pen position before `q`, over the "B". Find's boxes come from the
 //! renderer's text, which places it there; redaction measures the content itself, and while it
 //! carried the pen across `Q` the two disagreed and `redact_apply` refused to change anything.
-use pdfcraft_automation::{Automation, Content};
+use folio_automation::{Automation, Content};
 use serde_json::{Value, json};
 
 /// The content, the text that stays after SECRET is redacted, and the text that goes with it.

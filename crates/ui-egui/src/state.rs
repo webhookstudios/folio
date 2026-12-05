@@ -78,7 +78,7 @@ pub enum QuickTool {
     /// Edit a PDF ▸ Edit text: click a line of existing text to edit it.
     EditText,
     /// Add a stamp: click to place this stamp.
-    Stamp(pdfcraft_engine::StampKind),
+    Stamp(folio_engine::StampKind),
     /// A custom stamp from the library (its index).
     CustomStamp(usize),
     /// Edit a PDF ▸ Link: draw link areas, select and edit links.
@@ -125,7 +125,7 @@ pub enum Dialog {
     /// Set Page Boxes (crop, trim, bleed, art, media).
     PageBoxes,
     /// Add / Update Header and Footer, Watermark, Background.
-    Marks(pdfcraft_engine::MarkKind),
+    Marks(folio_engine::MarkKind),
     /// Export a PDF ▸ Image / Text.
     Export(export_ui::ExportKind),
     /// Fill & Sign ▸ Create signature (the drawing pad).
@@ -247,8 +247,8 @@ pub struct PagePropsDraft {
     pub doc: DocId,
     pub generation: u64,
     pub pages: Vec<usize>,
-    pub before: Option<pdfcraft_engine::TabOrder>,
-    pub tab_order: Option<pdfcraft_engine::TabOrder>,
+    pub before: Option<folio_engine::TabOrder>,
+    pub tab_order: Option<folio_engine::TabOrder>,
 }
 
 /// Copied comments: their XFDF (each with its replies), for `Edit::PasteComments`.
@@ -272,7 +272,7 @@ pub struct PageClip {
 /// One page of a whole-document copy: its text as read for display, to read, or not to try
 /// (reading it failed before).
 pub(crate) enum CopyPage {
-    Read(std::sync::Arc<pdfcraft_render::PageText>),
+    Read(std::sync::Arc<folio_render::PageText>),
     ToRead,
     Skip,
 }
@@ -288,7 +288,7 @@ pub(crate) struct DocumentCopyJob {
 }
 
 impl DocumentCopyJob {
-    pub(crate) fn of(v: &DocView, doc: &pdfcraft_engine::Document) -> DocumentCopyJob {
+    pub(crate) fn of(v: &DocView, doc: &folio_engine::Document) -> DocumentCopyJob {
         let pages = (0..v.page_count())
             .map(|p| match v.texts.get(&p) {
                 Some(t) => CopyPage::Read(t.clone()),
@@ -301,7 +301,7 @@ impl DocumentCopyJob {
 
     /// A copy of the reading-order text `span` covers: its pages as [`Self::of`] takes them, every
     /// other page skipped.
-    pub(crate) fn of_selection(v: &DocView, doc: &pdfcraft_engine::Document, span: crate::canvas::TextSpan) -> DocumentCopyJob {
+    pub(crate) fn of_selection(v: &DocView, doc: &folio_engine::Document, span: crate::canvas::TextSpan) -> DocumentCopyJob {
         let mut job = DocumentCopyJob::of(v, doc);
         for (page, p) in job.pages.iter_mut().enumerate() {
             if page < span.start.0 || page > span.end.0 {
@@ -316,7 +316,7 @@ impl DocumentCopyJob {
     /// once its text is taken, so a large document never holds every page's text layer at once.
     /// `None` when `cancel` was set.
     pub(crate) fn text(self, cancel: &std::sync::atomic::AtomicBool) -> Option<String> {
-        let mut renderer: Option<pdfcraft_render::PageRenderer> = None;
+        let mut renderer: Option<folio_render::PageRenderer> = None;
         let mut out = String::new();
         let mut push = |text: String| {
             if !text.is_empty() {
@@ -328,7 +328,7 @@ impl DocumentCopyJob {
         };
         // The glyphs taken from `page`: all of them, or the part a selection covers.
         let span = self.span;
-        let part = |page: usize, t: &pdfcraft_render::PageText| match span {
+        let part = |page: usize, t: &folio_render::PageText| match span {
             Some(span) => span.on(page, t.glyphs.len()).map(|r| t.text_of(r)).unwrap_or_default(),
             None => t.text_of(0..t.glyphs.len()),
         };
@@ -340,17 +340,11 @@ impl DocumentCopyJob {
                 CopyPage::Read(t) => push(part(page, &t)),
                 CopyPage::ToRead => {
                     let r = renderer.get_or_insert_with(|| {
-                        let config = pdfcraft_render::RenderConfig { password: self.password.clone(), ..Default::default() };
-                        pdfcraft_render::PageRenderer::new(self.bytes.clone(), config)
+                        let config = folio_render::RenderConfig { password: self.password.clone(), ..Default::default() };
+                        folio_render::PageRenderer::new(self.bytes.clone(), config)
                     });
-                    let req = pdfcraft_render::RenderRequest {
-                        page,
-                        kind: pdfcraft_render::RequestKind::Text,
-                        tile: None,
-                        scale: 1.0,
-                        tag: 0,
-                        preview: false,
-                    };
+                    let req =
+                        folio_render::RenderRequest { page, kind: folio_render::RequestKind::Text, tile: None, scale: 1.0, tag: 0, preview: false };
                     if let Some(t) = r.render(req).text {
                         push(part(page, &t));
                     }
@@ -379,7 +373,7 @@ pub struct PasswordPrompt {
     /// the document is unlocked.
     pub(crate) then: Option<&'static str>,
     /// A link destination to apply after the linked PDF is unlocked.
-    pub(crate) after_open: Option<pdfcraft_render::RemoteDestination>,
+    pub(crate) after_open: Option<folio_render::RemoteDestination>,
     /// A launch-time display override, applied only after this PDF is unlocked.
     pub(crate) display_override: Option<(canvas::PageLayout, bool)>,
 }
@@ -398,7 +392,7 @@ pub(crate) struct OpenRequest {
     pub(crate) input: open_worker::Input,
     pub(crate) password: Option<zeroize::Zeroizing<String>>,
     pub(crate) activate: bool,
-    pub(crate) after_open: Option<pdfcraft_render::RemoteDestination>,
+    pub(crate) after_open: Option<folio_render::RemoteDestination>,
     pub(crate) recovered: Option<RecoveryMeta>,
     pub(crate) then: Option<&'static str>,
 }
@@ -422,7 +416,7 @@ impl Drop for UnlockPrompt {
 
 impl UnlockPrompt {
     /// Ask for document `doc`'s permissions password, then run command `then`, if any.
-    pub(crate) fn new(doc: &pdfcraft_engine::Document, then: Option<&'static str>) -> Self {
+    pub(crate) fn new(doc: &folio_engine::Document, then: Option<&'static str>) -> Self {
         Self { doc: doc.id, name: doc.name.clone(), input: String::new(), error: None, then }
     }
 }
@@ -473,7 +467,7 @@ pub struct PendingLink {
 pub struct PendingRemoteLink {
     pub source: DocId,
     pub path: std::path::PathBuf,
-    pub destination: pdfcraft_render::RemoteDestination,
+    pub destination: folio_render::RemoteDestination,
 }
 
 /// Settings for the Number pages dialog.
@@ -481,7 +475,7 @@ pub struct PendingRemoteLink {
 pub struct NumberDraft {
     pub from: usize,
     pub to: usize,
-    pub style: pdfcraft_engine::LabelStyle,
+    pub style: folio_engine::LabelStyle,
     pub prefix: String,
     pub start: u32,
 }

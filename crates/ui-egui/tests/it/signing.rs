@@ -4,8 +4,8 @@ use crate::support;
 use egui::{Pos2, pos2};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
-use pdfcraft_engine::SignatureStatus;
-use pdfcraft_ui_egui::{Dialog, PdfCraftApp, QuickTool, RightPanel, SignStep};
+use folio_engine::SignatureStatus;
+use folio_ui_egui::{Dialog, PdfCraftApp, QuickTool, RightPanel, SignStep};
 
 const FIXTURE: &[u8] = b"%PDF-1.7
 1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj
@@ -174,7 +174,7 @@ fn trust_signer_and_inspect_certificate(h: &mut Harness<'static, PdfCraftApp>) {
     h.get_by_label("Signature validity is UNKNOWN:");
     // Seed a find so the trust path proves it invalidates the view: trust rebuilds
     // the display copy, and the next frame must draw from it without any zoom change.
-    h.state_mut().views[0].find = Some(pdfcraft_ui_egui::canvas::Find { matches: vec![(0, 0..5)], ..Default::default() });
+    h.state_mut().views[0].find = Some(folio_ui_egui::canvas::Find { matches: vec![(0, 0..5)], ..Default::default() });
     h.get_by_label("Add to trusted certificates").click();
     h.run_steps(3);
     h.get_by_label("Signed and all signatures are valid.");
@@ -218,7 +218,7 @@ fn verify_signed_snapshot_reuse(h: &mut Harness<'static, PdfCraftApp>) {
         assert!(version.name.contains("signed version") && version.signatures.iter().any(|signature| signature.signed));
     }
     assert!(s.views[0].snapshot.is_none());
-    assert!(s.views[1].snapshot.as_ref().is_some_and(|snap| snap.kind == pdfcraft_ui_egui::canvas::SnapshotKind::SignedVersion));
+    assert!(s.views[1].snapshot.as_ref().is_some_and(|snap| snap.kind == folio_ui_egui::canvas::SnapshotKind::SignedVersion));
     // A repeat click reuses the snapshot tab instead of opening another identical one.
     h.get_by_label("View signed version").click();
     h.run_steps(3);
@@ -266,7 +266,7 @@ fn verify_dirty_snapshot_close(h: &mut Harness<'static, PdfCraftApp>) {
     h.get_by_label("View signed version").click();
     h.run_steps(3);
     let id = h.state().views[1].id;
-    h.state_mut().session.apply(id, pdfcraft_engine::Edit::SetInfo { key: "Title".into(), value: "Dirty".into() }).unwrap();
+    h.state_mut().session.apply(id, folio_engine::Edit::SetInfo { key: "Title".into(), value: "Dirty".into() }).unwrap();
     h.state_mut().views[1].close_requested = true;
     h.run_steps(2);
     assert_eq!(h.state().views.len(), 2);
@@ -328,10 +328,10 @@ fn save_as_keeps_a_signed_document_incremental() {
     // #2165: Save As to a new file rewrites unsigned documents in full; a signed one is appended
     // to, or its signature would no longer cover the file.
     let p12 = concat!(env!("CARGO_MANIFEST_DIR"), "/../sign/tests/data/ec-p256.p12");
-    let digital_id = pdfcraft_engine::sign::pkcs12::open(&std::fs::read(p12).unwrap(), "test").unwrap();
-    let mut s = pdfcraft_engine::Session::new();
+    let digital_id = folio_engine::sign::pkcs12::open(&std::fs::read(p12).unwrap(), "test").unwrap();
+    let mut s = folio_engine::Session::new();
     let id = s.open("contract.pdf", None, std::sync::Arc::new(FIXTURE.to_vec()), None).unwrap();
-    let opts = pdfcraft_engine::SignOptions { page: 0, rect: Some([20.0, 20.0, 180.0, 60.0]), ..Default::default() };
+    let opts = folio_engine::SignOptions { page: 0, rect: Some([20.0, 20.0, 180.0, 60.0]), ..Default::default() };
     let signed = s.sign(id, &digital_id, opts).unwrap();
     let out = dir().join("copy.pdf");
     let (bytes, cert) = (signed.to_vec(), digital_id.certificate.clone());
@@ -349,7 +349,7 @@ fn save_as_keeps_a_signed_document_incremental() {
     };
     assert_eq!(status(&h), Some(SignatureStatus::Valid));
     h.state_mut().save_override = Some(out.to_string_lossy().into_owned());
-    assert!(h.state_mut().save_active(pdfcraft_ui_egui::SaveTarget::As), "a signed document can be saved as a copy");
+    assert!(h.state_mut().save_active(folio_ui_egui::SaveTarget::As), "a signed document can be saved as a copy");
     let saved = std::fs::read(&out).expect("file written");
     assert!(saved.starts_with(&signed), "the signed revision is kept as it was");
     assert_eq!(status(&h), Some(SignatureStatus::Valid));
@@ -394,15 +394,15 @@ fn save_as_appends_to_a_document_whose_field_walk_passes_a_signature_over() {
     });
     h.run_steps(4);
     // An edit to save: an unedited copy is the original's bytes, appended to or not.
-    let shape = pdfcraft_engine::Shape::Rectangle { rect: [200.0, 120.0, 260.0, 180.0] };
-    let style = pdfcraft_engine::Style::default_for(&shape);
-    let note = pdfcraft_engine::NewAnnotation { page: 0, style, shape, contents: "Checked".into(), author: "Tester".into() };
-    assert!(h.state_mut().apply_edit(pdfcraft_engine::Edit::AddAnnotation(note)));
+    let shape = folio_engine::Shape::Rectangle { rect: [200.0, 120.0, 260.0, 180.0] };
+    let style = folio_engine::Style::default_for(&shape);
+    let note = folio_engine::NewAnnotation { page: 0, style, shape, contents: "Checked".into(), author: "Tester".into() };
+    assert!(h.state_mut().apply_edit(folio_engine::Edit::AddAnnotation(note)));
     h.state_mut().save_override = Some(out.to_string_lossy().into_owned());
-    assert!(h.state_mut().save_active(pdfcraft_ui_egui::SaveTarget::As), "the document can be saved as a copy");
+    assert!(h.state_mut().save_active(folio_ui_egui::SaveTarget::As), "the document can be saved as a copy");
     let saved = std::fs::read(&out).expect("file written");
     assert!(saved.starts_with(&original), "Save As rewrote the file instead of appending to it");
-    let mut s = pdfcraft_engine::Session::new();
+    let mut s = folio_engine::Session::new();
     let id = s.open("copy.pdf", None, std::sync::Arc::new(saved), None).expect("the copy opens");
     let notes: Vec<_> = s.get(id).unwrap().info.annotations.iter().filter_map(|a| a.contents.as_deref()).collect();
     assert!(notes.contains(&"Checked"), "the copy has the comment added before Save As: {notes:?}");
@@ -451,11 +451,9 @@ fn sign_the_empty_field(h: &mut Harness<'static, PdfCraftApp>) {
     assert_eq!(h.state().dialog, Some(Dialog::Sign));
     assert_eq!(h.state().sign_draft.as_ref().and_then(|d| d.field.clone()).as_deref(), Some("Approver"));
     let entry = {
-        let id = pdfcraft_engine::sign::pkcs12::open(
-            &std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/../sign/tests/data/ec-p256.p12")).unwrap(),
-            "test",
-        )
-        .unwrap();
+        let id =
+            folio_engine::sign::pkcs12::open(&std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/../sign/tests/data/ec-p256.p12")).unwrap(), "test")
+                .unwrap();
         h.state_mut().add_digital_id(concat!(env!("CARGO_MANIFEST_DIR"), "/../sign/tests/data/ec-p256.p12"), &id.certificate)
     };
     {
@@ -498,7 +496,7 @@ fn a_signature_badge_says_its_verdict_with_any_tool() {
         (h.output().platform_output.cursor_icon, tip_says(h, verdict))
     };
     assert!(hover(&mut h, QuickTool::Select, p).1, "the Select tool shows the verdict");
-    let stamp = QuickTool::Stamp(pdfcraft_engine::StampKind::DynApproved);
+    let stamp = QuickTool::Stamp(folio_engine::StampKind::DynApproved);
     assert_eq!(hover(&mut h, stamp, p + egui::vec2(1.0, 0.0)), (egui::CursorIcon::Crosshair, true), "so does a stamp, beside its crosshair");
 }
 
@@ -510,7 +508,7 @@ fn signing_an_xfa_box_runs_its_signing_scripts_in_the_app() {
     let dir = dir().join("xfa-events");
     std::fs::create_dir_all(&dir).unwrap();
     let mut h = harness(dir.clone());
-    let bytes = pdfcraft_xfa::fixtures::shell(&pdfcraft_xfa::fixtures::signing_events_template());
+    let bytes = folio_xfa::fixtures::shell(&folio_xfa::fixtures::signing_events_template());
     h.state_mut().open_bytes("events.pdf", None, bytes).unwrap();
     h.state_mut().active = Some(1);
     crate::support::settle(&mut h);
@@ -521,7 +519,7 @@ fn signing_an_xfa_box_runs_its_signing_scripts_in_the_app() {
     let p = {
         let s = h.state();
         let doc = s.session.get(s.views[1].id).unwrap();
-        pdfcraft_ui_egui::forms_ui::field_screen_rect(&s.views[1], &doc.info, &named(&h, "sign"), 0).expect("on screen").center()
+        folio_ui_egui::forms_ui::field_screen_rect(&s.views[1], &doc.info, &named(&h, "sign"), 0).expect("on screen").center()
     };
     h.hover_at(p);
     h.run_steps(1);
@@ -533,11 +531,9 @@ fn signing_an_xfa_box_runs_its_signing_scripts_in_the_app() {
     assert!(h.query_by_label_contains("Signing notice").is_some(), "the preSign script's notice shows before signing");
     assert_eq!(named(&h, "when").value, ["signed"], "and what it set, under the dialog");
     let entry = {
-        let id = pdfcraft_engine::sign::pkcs12::open(
-            &std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/../sign/tests/data/ec-p256.p12")).unwrap(),
-            "test",
-        )
-        .unwrap();
+        let id =
+            folio_engine::sign::pkcs12::open(&std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/../sign/tests/data/ec-p256.p12")).unwrap(), "test")
+                .unwrap();
         h.state_mut().add_digital_id(concat!(env!("CARGO_MANIFEST_DIR"), "/../sign/tests/data/ec-p256.p12"), &id.certificate)
     };
     {
@@ -551,7 +547,7 @@ fn signing_an_xfa_box_runs_its_signing_scripts_in_the_app() {
     h.run_steps(6);
     // The signed file holds the preSign script's value; the postSign one waits to be saved.
     let signed = std::fs::read(dir.join("contract_signed.pdf")).unwrap();
-    let mut s = pdfcraft_engine::Session::new();
+    let mut s = folio_engine::Session::new();
     let id = s.open("signed.pdf", None, std::sync::Arc::new(signed), None).unwrap();
     let value =
         |n: &str| s.get(id).unwrap().form.iter().find(|f| f.name == n || f.name.ends_with(&format!(".{n}[0]"))).map(|f| f.value.clone()).unwrap();
@@ -568,7 +564,7 @@ fn cancelling_signing_takes_back_the_presign_scripts_changes() {
     let dir = dir().join("xfa-events-cancel");
     std::fs::create_dir_all(&dir).unwrap();
     let mut h = harness(dir.clone());
-    let bytes = pdfcraft_xfa::fixtures::shell(&pdfcraft_xfa::fixtures::signing_events_template());
+    let bytes = folio_xfa::fixtures::shell(&folio_xfa::fixtures::signing_events_template());
     h.state_mut().open_bytes("events.pdf", None, bytes).unwrap();
     h.state_mut().active = Some(1);
     crate::support::settle(&mut h);
@@ -590,13 +586,13 @@ fn cancelling_signing_takes_back_the_presign_scripts_changes() {
 /// A digital signature can show the Fill & Sign signature or an image where the name would be.
 #[test]
 fn the_fill_and_sign_signature_or_an_image_shows_in_a_digital_signature() {
-    use pdfcraft_ui_egui::SignGraphic;
-    use pdfcraft_ui_egui::fill_sign::SavedSig;
+    use folio_ui_egui::SignGraphic;
+    use folio_ui_egui::fill_sign::SavedSig;
     let dir = dir().join("graphic");
     std::fs::create_dir_all(&dir).unwrap();
     let mut h = harness(dir.clone());
     let p12 = concat!(env!("CARGO_MANIFEST_DIR"), "/../sign/tests/data/ec-p256.p12");
-    let cert = pdfcraft_engine::sign::pkcs12::open(&std::fs::read(p12).unwrap(), "test").unwrap().certificate;
+    let cert = folio_engine::sign::pkcs12::open(&std::fs::read(p12).unwrap(), "test").unwrap().certificate;
     let sign_as = |h: &mut Harness<'static, PdfCraftApp>, rect: [f64; 4]| {
         h.state_mut().start_signing(0, Some(rect), None, None);
         let entry = h.state_mut().add_digital_id(p12, &cert);
@@ -633,7 +629,7 @@ fn the_fill_and_sign_signature_or_an_image_shows_in_a_digital_signature() {
     let image = {
         let mut png = std::io::Cursor::new(Vec::new());
         image::RgbaImage::from_pixel(60, 20, image::Rgba([200, 0, 0, 255])).write_to(&mut png, image::ImageFormat::Png).unwrap();
-        pdfcraft_engine::SignatureImage::from_bytes(png.get_ref()).unwrap()
+        folio_engine::SignatureImage::from_bytes(png.get_ref()).unwrap()
     };
     h.state_mut().sign_draft.as_mut().unwrap().graphic = SignGraphic::Image(image.clone());
     h.run_steps(2);
@@ -655,7 +651,7 @@ fn the_fill_and_sign_signature_or_an_image_shows_in_a_digital_signature() {
 
 /// The decoded text of every visible signature appearance (Helvetica forms) in a signed file.
 fn stamped(path: &std::path::Path) -> String {
-    use pdfcraft_cos::{Document, ObjRef, Object};
+    use folio_cos::{Document, ObjRef, Object};
     let doc = Document::open(std::sync::Arc::new(std::fs::read(path).unwrap())).unwrap();
     let mut text = String::new();
     for num in doc.object_numbers() {
@@ -679,9 +675,9 @@ fn the_signature_labels_follow_the_interface_language() {
     if crate::support::skip_without_catalogs("the_signature_labels_follow_the_interface_language") {
         return;
     }
-    use pdfcraft_ui_egui::i18n::{Lang, tr};
+    use folio_ui_egui::i18n::{Lang, tr};
     let p12 = concat!(env!("CARGO_MANIFEST_DIR"), "/../sign/tests/data/ec-p256.p12");
-    let cert = pdfcraft_engine::sign::pkcs12::open(&std::fs::read(p12).unwrap(), "test").unwrap().certificate;
+    let cert = folio_engine::sign::pkcs12::open(&std::fs::read(p12).unwrap(), "test").unwrap().certificate;
     let note = "The labels are in English: the signature's font can't draw them in this language.";
     for (code, labels, in_english) in [("de", ["(Digital", "(Grund:", "(Datum:"], false), ("zh-hans", ["(Digitally", "(Reason:", "(Date:"], true)] {
         let dir = dir().join(code);
@@ -715,7 +711,7 @@ fn os_store_identities_are_not_persisted() {
     let mut app = PdfCraftApp::new();
     app.set_option("language", "en").unwrap();
     for path in ["windows:Store signer", "keychain:Store signer", "file-id.p12"] {
-        app.digital_ids.push(pdfcraft_ui_egui::DigitalIdEntry {
+        app.digital_ids.push(folio_ui_egui::DigitalIdEntry {
             path: path.into(),
             name: "Signer".into(),
             issuer: "Test issuer".into(),
@@ -740,7 +736,7 @@ fn windows_store_identity_does_not_ask_for_a_file_password() {
     let mut h = harness(dir());
     h.state_mut().start_signing(0, None, None, None);
     // A synthetic picker entry exercises the dialog without a real Windows identity.
-    h.state_mut().digital_ids.push(pdfcraft_ui_egui::DigitalIdEntry {
+    h.state_mut().digital_ids.push(folio_ui_egui::DigitalIdEntry {
         path: "windows:No Such Signer".into(),
         name: "Store signer".into(),
         issuer: "Test issuer".into(),
@@ -770,7 +766,7 @@ fn long_digital_id_names_stay_inside_the_picker() {
     let mut h = harness(dir());
     h.state_mut().start_signing(0, None, None, None);
     let long = "a certificate subject much longer than the picker is wide ".repeat(4);
-    h.state_mut().digital_ids.push(pdfcraft_ui_egui::DigitalIdEntry {
+    h.state_mut().digital_ids.push(folio_ui_egui::DigitalIdEntry {
         path: "windows:No Such Signer".into(),
         name: long.clone(),
         issuer: long,
@@ -807,7 +803,7 @@ fn long_digital_id_names_stay_inside_the_picker() {
 fn an_unusable_id_is_shown_with_its_reason_and_cannot_be_chosen() {
     let mut h = harness(dir());
     // Not a `windows:` path: those are replaced by the real store listing when signing starts.
-    h.state_mut().digital_ids.push(pdfcraft_ui_egui::DigitalIdEntry {
+    h.state_mut().digital_ids.push(folio_ui_egui::DigitalIdEntry {
         path: "store-test:broken".into(),
         name: "Broken signer".into(),
         issuer: String::new(),
@@ -827,7 +823,7 @@ fn an_unusable_id_is_shown_with_its_reason_and_cannot_be_chosen() {
     h.run_steps(3);
     assert_eq!(h.state().sign_draft.as_ref().unwrap().step, SignStep::Choose);
     // A usable ID after it is the one selected to begin with.
-    h.state_mut().digital_ids.push(pdfcraft_ui_egui::DigitalIdEntry {
+    h.state_mut().digital_ids.push(folio_ui_egui::DigitalIdEntry {
         path: "store-test:fine".into(),
         name: "Working signer".into(),
         issuer: "Test issuer".into(),
@@ -896,7 +892,7 @@ fn signing_preserves_destination_opening_attributes() {
     xattr::set(&dest, "com.apple.quarantine", b"0082;1234;Preview;").unwrap();
     let mut h = harness(dir.clone());
     let p12 = concat!(env!("CARGO_MANIFEST_DIR"), "/../sign/tests/data/ec-p256.p12");
-    let cert = pdfcraft_engine::sign::pkcs12::open(&std::fs::read(p12).unwrap(), "test").unwrap().certificate;
+    let cert = folio_engine::sign::pkcs12::open(&std::fs::read(p12).unwrap(), "test").unwrap().certificate;
     h.state_mut().start_signing(0, None, None, None);
     let entry = h.state_mut().add_digital_id(p12, &cert);
     let d = h.state_mut().sign_draft.as_mut().unwrap();

@@ -2,7 +2,7 @@
 //! script, link_run_javascript runs it with ordered answers and reports requests, never
 //! carrying them out.
 
-use pdfcraft_automation::{Automation, Content};
+use folio_automation::{Automation, Content};
 use serde_json::{Value, json};
 
 fn tool(a: &mut Automation, name: &str, args: Value) -> Value {

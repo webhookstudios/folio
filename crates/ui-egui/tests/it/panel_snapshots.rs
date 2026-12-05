@@ -10,8 +10,8 @@
 use egui::accesskit::{Role, Toggled};
 use egui_kittest::kittest::{NodeT, Queryable};
 use egui_kittest::{Harness, Node};
-use pdfcraft_engine::Session;
-use pdfcraft_ui_egui::{PdfCraftApp, RightPanel};
+use folio_engine::Session;
+use folio_ui_egui::{PdfCraftApp, RightPanel};
 
 use crate::support;
 

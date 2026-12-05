@@ -2,7 +2,7 @@
 //! come from the renderer's text and redaction measures the content itself, so the two must agree
 //! that the form's stray `Q`s do not undo the page's `cm` (vendored hayro-interpret patch 68).
 
-use pdfcraft_automation::{Automation, Content};
+use folio_automation::{Automation, Content};
 use serde_json::{Value, json};
 
 const CONTENT: &str = "q 1 0 0 1 20 -100 cm BT /F1 12 Tf 72 700 Td (AAAA) Tj ET /X Do \

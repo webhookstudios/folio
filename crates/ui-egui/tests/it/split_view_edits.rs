@@ -3,8 +3,8 @@
 
 use egui::{Key, Modifiers, Pos2};
 use egui_kittest::Harness;
-use pdfcraft_ui_egui::PdfCraftApp;
-use pdfcraft_ui_egui::panes::Place;
+use folio_ui_egui::PdfCraftApp;
+use folio_ui_egui::panes::Place;
 
 fn harness() -> Harness<'static, PdfCraftApp> {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(|_cc| {
@@ -26,7 +26,7 @@ fn field_center(h: &Harness<'static, PdfCraftApp>, view: usize, name: &str) -> O
     let s = h.state();
     let doc = s.session.get(s.views[view].id)?;
     let f = doc.form.iter().find(|f| f.name == name)?;
-    pdfcraft_ui_egui::forms_ui::field_screen_rect(&s.views[view], &doc.info, f, 0).map(|r| r.center())
+    folio_ui_egui::forms_ui::field_screen_rect(&s.views[view], &doc.info, f, 0).map(|r| r.center())
 }
 
 fn value(h: &Harness<'static, PdfCraftApp>, name: &str) -> Vec<String> {

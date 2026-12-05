@@ -1,7 +1,7 @@
 //! Decorative page shadows are app preferences, never PDF edits.
 
 use egui_kittest::{Harness, kittest::Queryable};
-use pdfcraft_ui_egui::PdfCraftApp;
+use folio_ui_egui::PdfCraftApp;
 
 #[test]
 fn viewer_shadows_follow_the_preference_without_moving_pages() {
@@ -138,7 +138,7 @@ fn checkbox_and_multiple_documents_do_not_edit_pdf_state() {
     let mut h = harness("light");
     h.state_mut().open_bytes("second.pdf", None, pdf()).unwrap();
     let ids: Vec<_> = h.state().views.iter().map(|v| v.id).collect();
-    h.state_mut().session.apply(ids[0], pdfcraft_engine::Edit::SetInfo { key: "Title".into(), value: "Keep existing edits".into() }).unwrap();
+    h.state_mut().session.apply(ids[0], folio_engine::Edit::SetInfo { key: "Title".into(), value: "Keep existing edits".into() }).unwrap();
     assert!(h.state().session.get(ids[0]).unwrap().dirty);
     assert!(h.state().session.get(ids[0]).unwrap().can_undo().is_some());
     let saved: Vec<_> = ids.iter().map(|id| h.state_mut().session.save_bytes(*id).unwrap()).collect();
@@ -269,7 +269,7 @@ fn harness(theme: &str) -> Harness<'static, PdfCraftApp> {
 }
 
 fn shadows(h: &Harness<'static, PdfCraftApp>, grid: bool) -> Vec<egui::Rect> {
-    let color = pdfcraft_ui_egui::theme::Tokens::for_kind(h.state().theme).page_shadow;
+    let color = folio_ui_egui::theme::Tokens::for_kind(h.state().theme).page_shadow;
     fn collect(shape: &egui::Shape, color: egui::Color32, grid: bool, out: &mut Vec<egui::Rect>) {
         match shape {
             egui::Shape::Vec(shapes) => {

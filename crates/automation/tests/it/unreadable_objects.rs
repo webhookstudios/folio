@@ -1,7 +1,7 @@
 //! `doc_info` lists the objects of a file that could not be read: each reads as null, so the file
 //! opens, but what it held is lost and nothing was repaired.
 
-use pdfcraft_automation::{Automation, Content};
+use folio_automation::{Automation, Content};
 use serde_json::{Value, json};
 
 /// A one-page PDF whose document information dictionary (object 4) is `info`.

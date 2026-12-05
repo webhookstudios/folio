@@ -2,8 +2,8 @@
 use egui::{Key, Modifiers, Pos2};
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
-use pdfcraft_engine::{AddedText, Edit, EditableObject};
-use pdfcraft_ui_egui::PdfCraftApp;
+use folio_engine::{AddedText, Edit, EditableObject};
+use folio_ui_egui::PdfCraftApp;
 
 fn fixture(clipping: bool) -> Vec<u8> {
     fixture_with_background(clipping, false)
@@ -57,7 +57,7 @@ fn harness_with(clipping: bool) -> Harness<'static, PdfCraftApp> {
 fn harness_document(clipping: bool, background: bool) -> Harness<'static, PdfCraftApp> {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |_cc| {
         let mut app = PdfCraftApp::new();
-        app.session = pdfcraft_engine::Session::new().with_clock(|| 1_700_000_000);
+        app.session = folio_engine::Session::new().with_clock(|| 1_700_000_000);
         app.set_option("language", "en").unwrap();
         app.open_bytes("group.pdf", None, fixture_with_background(clipping, background)).unwrap();
         let id = app.views[0].id;
@@ -294,7 +294,7 @@ fn group_drag_respects_document_rotation_and_view_rotation() {
             let app = h.state();
             let doc = app.session.get(app.views[0].id).unwrap();
             let o = before.iter().find(|o| o.target == *target).unwrap();
-            let p = pdfcraft_ui_egui::canvas::PageXform {
+            let p = folio_ui_egui::canvas::PageXform {
                 rect: app.views[0].page_screen_rect(0).unwrap(),
                 rot: 90,
                 pw: doc.info.pages[0].width,
@@ -307,7 +307,7 @@ fn group_drag_respects_document_rotation_and_view_rotation() {
         h.get_by_label("3 objects selected");
         let app = h.state();
         let doc = app.session.get(app.views[0].id).unwrap();
-        let xf = pdfcraft_ui_egui::canvas::PageXform {
+        let xf = folio_ui_egui::canvas::PageXform {
             rect: app.views[0].page_screen_rect(0).unwrap(),
             rot: 90,
             pw: doc.info.pages[0].width,
@@ -348,8 +348,8 @@ fn group_drags_cancel_on_focus_loss_tab_switch_home_and_modal_dialogs() {
                 h.state_mut().open_bytes("other.pdf", None, fixture(false)).unwrap();
             }
             2 => h.state_mut().active = None,
-            3 => h.state_mut().dialog = Some(pdfcraft_ui_egui::Dialog::About),
-            _ => h.state_mut().request_document_url("https://example.invalid/", pdfcraft_ui_egui::LinkOrigin::Link),
+            3 => h.state_mut().dialog = Some(folio_ui_egui::Dialog::About),
+            _ => h.state_mut().request_document_url("https://example.invalid/", folio_ui_egui::LinkOrigin::Link),
         }
         h.run_steps(2);
         h.drop_at(b);
@@ -380,7 +380,7 @@ fn modifier_selection_picks_foreground_text_and_added_items_over_background_artw
     let after = objects(&h);
     for old in before {
         let new = after.iter().find(|o| o.target == old.target).unwrap();
-        let stationary = old.text.as_deref() == Some("Keep here") || (old.target.kind == pdfcraft_engine::ObjectKind::Image && old.target.index == 0);
+        let stationary = old.text.as_deref() == Some("Keep here") || (old.target.kind == folio_engine::ObjectKind::Image && old.target.index == 0);
         let shift = if stationary { [0.0, 0.0] } else { [25.0, -30.0] };
         assert!(new.rect.iter().enumerate().all(|(i, value)| (value - old.rect[i] - shift[i % 2]).abs() < 0.01), "{old:?} -> {new:?}");
     }
@@ -581,7 +581,7 @@ fn objects_copy_cut_and_paste_with_the_keys_on_the_page_and_into_another_documen
     h.run_steps(4);
     let other = h.state().active.unwrap();
     assert_eq!(other, 1);
-    h.state_mut().quick_tool = pdfcraft_ui_egui::QuickTool::EditText;
+    h.state_mut().quick_tool = folio_ui_egui::QuickTool::EditText;
     h.run_steps(2);
     keys(&mut h, Modifiers::COMMAND, Key::V);
     assert_eq!(can_undo(&h, other).as_deref(), Some("Paste"));

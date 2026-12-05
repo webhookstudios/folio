@@ -9,8 +9,8 @@
 //! The icons are Lucide's (clean-room.md and licences.md); only the arrangement follows Acrobat.
 
 use egui::{Align, Color32, CornerRadius, Layout, Rect, Sense, Stroke, vec2};
-use pdfcraft_engine::text_script::Script;
-use pdfcraft_engine::{AddedText, FontFamily, TextAlign};
+use folio_engine::text_script::Script;
+use folio_engine::{AddedText, FontFamily, TextAlign};
 
 use crate::edit_text_ui::Extras;
 use crate::theme::Tokens;
@@ -57,7 +57,7 @@ pub(crate) struct Paragraphs<'a> {
 impl Paragraphs<'_> {
     /// The paragraphs a selection touches, or `None` with nothing selected.
     fn selected(&self) -> Option<std::ops::RangeInclusive<usize>> {
-        self.selection.clone().filter(|r| !r.is_empty()).map(|r| pdfcraft_engine::paragraph_align::selected(self.text, r))
+        self.selection.clone().filter(|r| !r.is_empty()).map(|r| folio_engine::paragraph_align::selected(self.text, r))
     }
 
     /// The alignment the buttons show: the first selected paragraph's, or the box's.
@@ -72,8 +72,8 @@ impl Paragraphs<'_> {
         }
         match self.selected() {
             Some(which) => {
-                let count = pdfcraft_engine::paragraph_align::count(self.text);
-                look.aligns = pdfcraft_engine::paragraph_align::set(&look.aligns, count, which, align, self.tidy.then_some(look.align));
+                let count = folio_engine::paragraph_align::count(self.text);
+                look.aligns = folio_engine::paragraph_align::set(&look.aligns, count, which, align, self.tidy.then_some(look.align));
             }
             None => {
                 look.align = align;
@@ -201,7 +201,7 @@ pub(crate) fn panel(
                                 ui.separator();
 
                                 let query_lower = query.trim().to_lowercase();
-                                let mut families: std::collections::BTreeMap<&str, Vec<&pdfcraft_engine::text_fonts::FontFile>> =
+                                let mut families: std::collections::BTreeMap<&str, Vec<&folio_engine::text_fonts::FontFile>> =
                                     std::collections::BTreeMap::new();
                                 for font in &list {
                                     if query_lower.is_empty()
@@ -332,7 +332,7 @@ pub(crate) fn panel(
         }
         if let Some(p) = &paragraphs {
             for (script, icon, tip) in [(Script::Super, "superscript", tl!("Superscript")), (Script::Sub, "subscript", tl!("Subscript"))] {
-                let on = pdfcraft_engine::text_script::is_in(p.text, p.selection.as_ref(), script);
+                let on = folio_engine::text_script::is_in(p.text, p.selection.as_ref(), script);
                 if icons::button(ui, icon, 30.0, on, tip).clicked() {
                     out.script = Some(script);
                 }

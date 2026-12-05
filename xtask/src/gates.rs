@@ -18,9 +18,9 @@ pub fn target_dir() -> PathBuf {
     std::env::var_os("CARGO_TARGET_DIR").map_or_else(|| root().join("target"), |d| root().join(d))
 }
 
-/// The release `pdfcraft-cli` that `cargo build --release -p pdfcraft-cli` produced.
+/// The release `folio-cli` that `cargo build --release -p folio-cli` produced.
 pub fn release_cli() -> PathBuf {
-    target_dir().join("release").join(format!("pdfcraft-cli{}", std::env::consts::EXE_SUFFIX))
+    target_dir().join("release").join(format!("folio-cli{}", std::env::consts::EXE_SUFFIX))
 }
 
 fn cargo() -> Command {
@@ -112,7 +112,7 @@ pub fn ci(_: &[String]) -> anyhow::Result<()> {
         ("fmt", Box::new(|| run_args(&["fmt", "--all", "--", "--check"]))),
         ("pdf-deps", Box::new(|| crate::pdf_deps::run(&root()).map_err(anyhow::Error::msg))),
         ("clippy", Box::new(|| run_args(&["clippy", "--workspace", "--all-targets", "--", "-D", "warnings"]))),
-        ("cli-no-default-features", Box::new(|| run_args(&["check", "-p", "pdfcraft-cli", "--no-default-features"]))),
+        ("cli-no-default-features", Box::new(|| run_args(&["check", "-p", "folio-cli", "--no-default-features"]))),
         ("test", Box::new(|| test(&[]))),
         ("i18n-report", Box::new(|| i18n_report(&["--workspace".to_string()]))),
         ("layers", Box::new(|| layers(&[]))),
@@ -250,7 +250,7 @@ pub fn check(args: &[String]) -> anyhow::Result<()> {
 /// neither. Plan target (M2): median F1 ≥ 0.97.
 pub fn text_oracle(args: &[String]) -> anyhow::Result<()> {
     let limit: usize = args.iter().position(|a| a == "--limit").and_then(|i| args.get(i + 1)).and_then(|v| v.parse().ok()).unwrap_or(usize::MAX);
-    let pdftotext = match pdfcraft_oracle::pdftotext() {
+    let pdftotext = match folio_oracle::pdftotext() {
         Ok(o) => o,
         Err(absent) => bail!("{absent}"),
     };
@@ -363,7 +363,7 @@ impl Drop for PrivateDir {
 /// improve on, not a bar to clear.
 ///
 /// The score is the share of pixels with no near match in the other renderer's 3x3 neighbourhood
-/// (`pdfcraft_oracle::pixels`), which forgives antialiasing and subpixel placement but not
+/// (`folio_oracle::pixels`), which forgives antialiasing and subpixel placement but not
 /// missing or wrong content. **Lower is better; it is a disagreement rate, not a quality score.**
 pub fn render_oracle(args: &[String]) -> anyhow::Result<()> {
     let limit: usize = flag_num(args, "--limit").unwrap_or(usize::MAX);
@@ -385,7 +385,7 @@ pub fn render_oracle(args: &[String]) -> anyhow::Result<()> {
     let dir =
         args.iter().position(|a| a == "--dir").and_then(|i| args.get(i + 1)).map_or_else(|| root().join("corpus/pdfjs/test/pdfs"), PathBuf::from);
 
-    let pdftoppm = match pdfcraft_oracle::pdftoppm() {
+    let pdftoppm = match folio_oracle::pdftoppm() {
         Ok(tool) => tool,
         Err(absent) => bail!("{absent}"),
     };
@@ -418,14 +418,14 @@ pub fn render_oracle(args: &[String]) -> anyhow::Result<()> {
             .ok()
             .filter(std::process::ExitStatus::success)
             .and_then(|_| std::fs::read(&out_pam).ok())
-            .and_then(|b| pdfcraft_oracle::pixels::decode_pam_gray(&b));
+            .and_then(|b| folio_oracle::pixels::decode_pam_gray(&b));
         let mut theirs_cmd = pdftoppm.command();
         theirs_cmd.args(["-singlefile", "-gray", "-f", "1", "-l", "1", "-r"]).arg(dpi.to_string());
         if hide_annotations {
             theirs_cmd.arg("-hide-annotations");
         }
         theirs_cmd.arg(file);
-        let theirs = run_capture_bytes(&mut theirs_cmd, 30).and_then(|b| pdfcraft_oracle::pixels::decode_pgm(&b));
+        let theirs = run_capture_bytes(&mut theirs_cmd, 30).and_then(|b| folio_oracle::pixels::decode_pgm(&b));
         // An oracle that cannot read a file says nothing about our fidelity, and a file we cannot
         // read is `xtask check`'s business, not this one's. Count each side and move on.
         if ours.is_none() {
@@ -436,7 +436,7 @@ pub fn render_oracle(args: &[String]) -> anyhow::Result<()> {
         }
         let (Some((aw, ah, a)), Some((bw, bh, b))) = (ours, theirs) else { continue };
         let (Some(a), Some(b)) = (pixels_of(aw, ah, &a), pixels_of(bw, bh, &b)) else { continue };
-        match pdfcraft_oracle::pixels::compare(a, b, tolerance) {
+        match folio_oracle::pixels::compare(a, b, tolerance) {
             Ok(diff) => {
                 scores.push(diff.percent());
                 worst.push((diff.percent(), name));
@@ -476,7 +476,7 @@ pub fn render_oracle(args: &[String]) -> anyhow::Result<()> {
 /// would hide it.
 fn copying_allowed(path: &Path) -> bool {
     let Ok(bytes) = std::fs::read(path) else { return true };
-    let Ok(doc) = pdfcraft_cos::Document::open(std::sync::Arc::new(bytes)) else { return true };
+    let Ok(doc) = folio_cos::Document::open(std::sync::Arc::new(bytes)) else { return true };
     doc.permissions().is_none_or(|p| p.copy())
 }
 
@@ -485,8 +485,8 @@ fn flag_num<T: std::str::FromStr>(args: &[String], name: &str) -> Option<T> {
     args.iter().position(|a| a == name).and_then(|i| args.get(i.checked_add(1)?)).and_then(|v| v.parse().ok())
 }
 
-fn pixels_of(w: usize, h: usize, buf: &[u8]) -> Option<pdfcraft_oracle::pixels::Gray<'_>> {
-    pdfcraft_oracle::pixels::Gray::new(w, h, buf)
+fn pixels_of(w: usize, h: usize, buf: &[u8]) -> Option<folio_oracle::pixels::Gray<'_>> {
+    folio_oracle::pixels::Gray::new(w, h, buf)
 }
 
 fn run_capture(cmd: &mut Command, timeout_s: u64) -> Option<String> {
@@ -653,9 +653,9 @@ mod tests {
     // The bundle id must match the app id the binary uses; renames change both (#174).
     #[test]
     fn macos_bundle_id_matches_app_id() {
-        assert!(read("packaging/macos/Info.plist.in").contains("<string>ai.storyteller.pdfcraft</string>"), "bundle id");
-        let main = read("apps/pdfcraft/src/main.rs");
-        assert!(main.contains(r#"const APP_ID: &str = "ai.storyteller.pdfcraft""#), "APP_ID drifted from the bundle id");
+        assert!(read("packaging/macos/Info.plist.in").contains("<string>io.github.webhookstudios.Folio</string>"), "bundle id");
+        let main = read("apps/folio/src/main.rs");
+        assert!(main.contains(r#"const APP_ID: &str = "io.github.webhookstudios.Folio""#), "APP_ID drifted from the bundle id");
     }
 
     // Committed file with `<!-- -->` comments stripped, so a commented-out claim cannot pass.

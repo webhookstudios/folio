@@ -40,7 +40,7 @@ fn validate(root: &Path, metadata: &Value) -> Result<(), String> {
         }
         matches.first().copied().ok_or_else(|| format!("missing {name}"))
     };
-    let source = format!("git+https://github.com/storytold/craft-libs?rev={SHARED_REV}#{SHARED_REV}");
+    let source = format!("git+https://github.com/webhookstudios/craft-libs?rev={SHARED_REV}#{SHARED_REV}");
     for &(name, version) in PACKAGES {
         let package = one_package(name)?;
         if package.get("version").and_then(Value::as_str) != Some(version) || package.get("source").and_then(Value::as_str) != Some(source.as_str()) {

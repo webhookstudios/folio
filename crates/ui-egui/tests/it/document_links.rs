@@ -5,7 +5,7 @@ use crate::support;
 
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
-use pdfcraft_ui_egui::{LinkOrigin, PdfCraftApp, PendingLink};
+use folio_ui_egui::{LinkOrigin, PdfCraftApp, PendingLink};
 
 use crate::gpu;
 
@@ -86,7 +86,7 @@ fn remote_harness(source_path: Option<String>, file: &str, destination: &str) ->
 }
 
 fn linked_pages(count: usize, password: Option<&str>) -> Vec<u8> {
-    use pdfcraft_engine::{Edit, Protection, Session};
+    use folio_engine::{Edit, Protection, Session};
     let mut session = Session::new();
     let id = session.open("target.pdf", None, std::sync::Arc::new(fixture()), None).unwrap();
     for page in 1..count {
@@ -140,7 +140,7 @@ fn click_field(h: &mut Harness<'static, PdfCraftApp>, name: &str) {
         let s = h.state();
         let doc = s.session.get(s.views[0].id).unwrap();
         let f = doc.form.iter().find(|f| f.name == name).unwrap();
-        pdfcraft_ui_egui::forms_ui::field_screen_rect(&s.views[0], &doc.info, f, 0).expect("on screen").center()
+        folio_ui_egui::forms_ui::field_screen_rect(&s.views[0], &doc.info, f, 0).expect("on screen").center()
     };
     click_at(h, at);
 }
@@ -621,7 +621,7 @@ fn an_absolute_gotor_waits_for_consent_and_keeps_its_destination_across_tabs() {
     assert!(h.state().pending_remote_link.is_none());
     assert_eq!(h.state().views.len(), 3);
     assert_eq!(h.state().views[2].current, 1);
-    assert_eq!(h.state().views[2].fit, pdfcraft_ui_egui::canvas::Fit::Width);
+    assert_eq!(h.state().views[2].fit, folio_ui_egui::canvas::Fit::Width);
     assert_eq!(h.state().active, Some(2));
     let target_doc = h.state().session.get(h.state().views[2].id).unwrap();
     assert_eq!(target_doc.path.as_deref(), Some(file));
@@ -682,7 +682,7 @@ fn consenting_to_absolute_gotor_still_validates_the_target() {
     {
         std::os::unix::fs::symlink("/dev/zero", dir.join("zero.pdf")).unwrap();
         cases.push(("zero.pdf", "Couldn't follow linked PDF: the linked path is not a regular file"));
-        std::fs::File::create(dir.join("large.pdf")).unwrap().set_len(pdfcraft_engine::MAX_REMOTE_DOCUMENT_BYTES + 1).unwrap();
+        std::fs::File::create(dir.join("large.pdf")).unwrap().set_len(folio_engine::MAX_REMOTE_DOCUMENT_BYTES + 1).unwrap();
         cases.push(("large.pdf", "Couldn't follow linked PDF: the linked file is too large to open"));
     }
     for (name, expected_error) in cases {
@@ -860,7 +860,7 @@ fn highlighted_link_cancel_and_escape_do_not_open_url() {
 fn highlighted_internal_link_navigates_after_save_and_reopen() {
     let _gpu = gpu();
     let bytes = overlapping_annotation_fixture("Highlight", true);
-    let mut session = pdfcraft_engine::Session::new();
+    let mut session = folio_engine::Session::new();
     let id = session.open("highlighted-link.pdf", None, std::sync::Arc::new(bytes), None).unwrap();
     let saved = session.save_bytes(id).unwrap().as_ref().clone();
     let mut h = overlapping_annotation_harness(saved);
@@ -921,7 +921,7 @@ fn active_comment_gesture_keeps_highlighted_link_click() {
     h.run_steps(2);
     h.drag_at(at);
     h.run_steps(1);
-    h.state_mut().views[0].comments.gesture = Some(pdfcraft_ui_egui::comments::Gesture::Move { page: 0, index: 1, from: at });
+    h.state_mut().views[0].comments.gesture = Some(folio_ui_egui::comments::Gesture::Move { page: 0, index: 1, from: at });
     h.drop_at(at);
     h.run_steps(4);
     assert_eq!(h.state().pending_link, None);

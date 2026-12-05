@@ -1,7 +1,7 @@
 //! End-to-end bulk Field Properties through the same tools used by CLI and MCP.
 
-use pdfcraft_automation::{Automation, Content, ToolError};
-use pdfcraft_engine::{DocId, Edit, FieldFont, FieldProps, FieldValue, NewField, Session, field_flags};
+use folio_automation::{Automation, Content, ToolError};
+use folio_engine::{DocId, Edit, FieldFont, FieldProps, FieldValue, NewField, Session, field_flags};
 use serde_json::{Value, json};
 
 fn call(a: &mut Automation, args: Value) -> Value {

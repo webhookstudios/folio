@@ -5,7 +5,7 @@
 use std::sync::Arc;
 
 use base64::Engine as _;
-use pdfcraft_cos::{SaveOptions, Stream, write_full};
+use folio_cos::{SaveOptions, Stream, write_full};
 use proptest::prelude::*;
 
 use super::*;
@@ -31,7 +31,7 @@ fn pages(n: usize) -> Document {
 }
 
 fn page_ref(doc: &Document, i: usize) -> ObjRef {
-    pdfcraft_model::pages(doc)[i].obj
+    folio_model::pages(doc)[i].obj
 }
 
 /// Add an annotation dictionary to page 0 as an object of its own.

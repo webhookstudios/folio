@@ -1,8 +1,8 @@
 //! PDF-native tools exposed to the AI Assistant: read PDF text & structure, search across pages,
 //! audit accessibility, and apply approved proposals atomically as a single undo step.
 
-use pdfcraft_engine::{Edit, FieldValue, FormFieldKind, LabelStyle, Markup, NewAnnotation, NoteIcon, Shape, Style, a11y};
-use pdfcraft_render::{OutlineItem, PageText, RenderConfig, RenderRequest};
+use folio_engine::{Edit, FieldValue, FormFieldKind, LabelStyle, Markup, NewAnnotation, NoteIcon, Shape, Style, a11y};
+use folio_render::{OutlineItem, PageText, RenderConfig, RenderRequest};
 use serde_json::{Value, json};
 
 use crate::PdfCraftApp;
@@ -92,9 +92,9 @@ pub(crate) fn run_read_tool(app: &PdfCraftApp, name: &str, input: &Value) -> Res
     }
 }
 
-fn page_text_of(doc: &pdfcraft_engine::Document, page: usize) -> Option<std::sync::Arc<PageText>> {
-    let mut renderer = pdfcraft_render::PageRenderer::new(doc.bytes.clone(), RenderConfig::default());
-    let out = renderer.render(RenderRequest { page, kind: pdfcraft_render::RequestKind::Text, scale: 1.0, ..Default::default() });
+fn page_text_of(doc: &folio_engine::Document, page: usize) -> Option<std::sync::Arc<PageText>> {
+    let mut renderer = folio_render::PageRenderer::new(doc.bytes.clone(), RenderConfig::default());
+    let out = renderer.render(RenderRequest { page, kind: folio_render::RequestKind::Text, scale: 1.0, ..Default::default() });
     out.text
 }
 
@@ -139,7 +139,7 @@ fn read_document(app: &PdfCraftApp, input: &Value) -> Result<String, String> {
     Ok(out)
 }
 
-fn append_metadata(out: &mut String, info: &pdfcraft_render::DocInfo) {
+fn append_metadata(out: &mut String, info: &folio_render::DocInfo) {
     for (label, val) in [
         ("Title", info.title.as_deref()),
         ("Author", info.author.as_deref()),
@@ -173,7 +173,7 @@ fn append_outline(out: &mut String, items: &[OutlineItem]) {
     walk(out, items, 0, &mut budget);
 }
 
-fn append_fields(out: &mut String, fields: &[pdfcraft_engine::FormField]) {
+fn append_fields(out: &mut String, fields: &[folio_engine::FormField]) {
     if fields.is_empty() {
         return;
     }
@@ -193,7 +193,7 @@ fn append_fields(out: &mut String, fields: &[pdfcraft_engine::FormField]) {
     }
 }
 
-fn append_comments(out: &mut String, annots: &[pdfcraft_render::Annotation]) {
+fn append_comments(out: &mut String, annots: &[folio_render::Annotation]) {
     if annots.is_empty() {
         return;
     }
@@ -388,7 +388,7 @@ fn build_step_edits(app: &PdfCraftApp, action: &str, params: &Value, author: &st
     }
 }
 
-fn build_add_note(doc: &pdfcraft_engine::Document, params: &Value, total: usize, author: &str) -> Result<Edit, String> {
+fn build_add_note(doc: &folio_engine::Document, params: &Value, total: usize, author: &str) -> Result<Edit, String> {
     let page = one_based_page(params, "page", total)?;
     let contents = params.get("text").and_then(Value::as_str).ok_or("`text` is required")?.to_owned();
     let info = doc.info.pages.get(page);
@@ -401,7 +401,7 @@ fn build_add_note(doc: &pdfcraft_engine::Document, params: &Value, total: usize,
     Ok(Edit::AddAnnotation(NewAnnotation { page, shape, style, contents, author: author.to_owned() }))
 }
 
-fn build_highlight_text(doc: &pdfcraft_engine::Document, params: &Value, total: usize, author: &str) -> Result<Edit, String> {
+fn build_highlight_text(doc: &folio_engine::Document, params: &Value, total: usize, author: &str) -> Result<Edit, String> {
     let page = one_based_page(params, "page", total)?;
     let needle = params.get("text").and_then(Value::as_str).ok_or("`text` to mark is required")?;
     let note = params.get("note").and_then(Value::as_str).unwrap_or("").to_owned();
@@ -437,7 +437,7 @@ fn build_set_properties(params: &Value) -> Result<Vec<Edit>, String> {
     Ok(edits)
 }
 
-fn build_fill_field(doc: &pdfcraft_engine::Document, params: &Value) -> Result<Edit, String> {
+fn build_fill_field(doc: &folio_engine::Document, params: &Value) -> Result<Edit, String> {
     let name = params.get("name").and_then(Value::as_str).ok_or("`name` is required")?.to_owned();
     let raw = params.get("value").ok_or("`value` is required")?;
     let kind = doc.form.iter().find(|f| f.name == name).map(|f| f.kind);
@@ -452,7 +452,7 @@ fn build_fill_field(doc: &pdfcraft_engine::Document, params: &Value) -> Result<E
     Ok(Edit::SetFieldValue { name, value })
 }
 
-fn build_insert_blank(doc: &pdfcraft_engine::Document, params: &Value, total: usize) -> Result<Edit, String> {
+fn build_insert_blank(doc: &folio_engine::Document, params: &Value, total: usize) -> Result<Edit, String> {
     let at_1 = params.get("at").and_then(Value::as_u64).unwrap_or((total + 1) as u64).max(1) as usize;
     let at = at_1.saturating_sub(1).min(total);
     let (w, h) = doc.info.pages.first().map_or((612.0, 792.0), |p| (f64::from(p.width), f64::from(p.height)));

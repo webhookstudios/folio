@@ -576,7 +576,7 @@ impl<'a> Device<'a> for TextDevice {
     fn actual_text(&mut self, text: &[u8]) {
         // A replacement nested in another is already covered by the outer one.
         if self.actual.is_none() && self.excluded_depth.is_none() {
-            self.actual = Some((self.depth, pdfcraft_cos::PdfString::literal(text).to_text(), Vec::new()));
+            self.actual = Some((self.depth, folio_cos::PdfString::literal(text).to_text(), Vec::new()));
         }
     }
     fn end_marked_content(&mut self) {

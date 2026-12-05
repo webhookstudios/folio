@@ -13,9 +13,9 @@
 use std::time::{Duration, Instant};
 
 use egui_kittest::Harness;
-use pdfcraft_engine::ocr::{MergeStrategy, OcrSettings};
-use pdfcraft_engine::{Session, export};
-use pdfcraft_ui_egui::PdfCraftApp;
+use folio_engine::ocr::{MergeStrategy, OcrSettings};
+use folio_engine::{Session, export};
+use folio_ui_egui::PdfCraftApp;
 
 /// Build a one-page PDF that is only a picture of a sentence (as a scanner would produce),
 /// recognize it with the engines named in `settings` and open the OCR Verify screen on the
@@ -43,7 +43,7 @@ fn load_ocr_verify(app: &mut PdfCraftApp) -> Result<(), String> {
         .map_err(|e| e.to_string())?;
     let scan = s.create_from_images(&[("scan.png".into(), scan_png)]).map_err(|e| e.to_string())?.to_vec();
     let settings =
-        OcrSettings { engine: pdfcraft_engine::ocr::EngineChoice::Auto, strategy: MergeStrategy::ConfidenceWeighted, ..OcrSettings::default() };
+        OcrSettings { engine: folio_engine::ocr::EngineChoice::Auto, strategy: MergeStrategy::ConfidenceWeighted, ..OcrSettings::default() };
     app.ocr_draft.engine = settings.engine;
     app.ocr_draft.strategy = settings.strategy;
     app.open_bytes("scan.pdf", None, scan).map_err(|e| e.to_string())?;
@@ -53,7 +53,7 @@ fn load_ocr_verify(app: &mut PdfCraftApp) -> Result<(), String> {
     }
     let Some((_, id)) = app.active_ids() else { return Err("no open document".into()) };
     let job = app.session.ocr_job(id, &[], settings.clone()).ok_or("the OCR job could not be captured")?;
-    let recognizers = pdfcraft_engine::ocr::recognizers(&settings)?;
+    let recognizers = folio_engine::ocr::recognizers(&settings)?;
     let guard = job.guard.clone();
     let pages = job.run(&recognizers, |_, _| true);
     app.ocr_verify.load(id, guard, pages);

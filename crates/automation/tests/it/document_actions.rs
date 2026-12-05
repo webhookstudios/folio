@@ -2,7 +2,7 @@
 //! from #344): the open action runs on doc_open, Will Save on doc_save, Will Print on
 //! doc_print, and js_event runs a widget's pointer and focus scripts, all in one realm.
 
-use pdfcraft_automation::{Automation, Content};
+use folio_automation::{Automation, Content};
 use serde_json::{Value, json};
 
 fn tool(a: &mut Automation, name: &str, args: Value) -> Value {

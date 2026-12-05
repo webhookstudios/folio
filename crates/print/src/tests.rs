@@ -249,7 +249,7 @@ fn custom_pages_per_sheet_never_overfill_the_grid() {
     assert!(matches!(layout(&sizes, &settings(vec![0], grid(0))), Err(PrintError::Invalid(_))));
     // The imposed PDF has one page per sheet.
     let out = impose(&fixture(7), &settings((0..7).collect(), Layout::multiple(3))).unwrap();
-    assert_eq!(pdfcraft_model::pages(&Document::open(Arc::new(out)).unwrap()).len(), 3);
+    assert_eq!(folio_model::pages(&Document::open(Arc::new(out)).unwrap()).len(), 3);
 }
 
 #[test]
@@ -288,7 +288,7 @@ fn imposing_lists_the_pages_once() {
     let out = impose(&doc, &settings((0..n).collect(), Layout::multiple(2))).unwrap();
     let listed = PAGES_LISTED.with(|c| c.get());
     assert!(listed <= 2 * n, "{listed} pages listed to print {n}");
-    assert_eq!(pdfcraft_model::pages(&Document::open(Arc::new(out)).unwrap()).len(), n / 2);
+    assert_eq!(folio_model::pages(&Document::open(Arc::new(out)).unwrap()).len(), n / 2);
 }
 
 #[test]
@@ -374,7 +374,7 @@ fn imposed_pdf_has_the_sheets_and_honours_comments_and_forms() {
     let doc = fixture(3);
     let out = impose(&doc, &settings(vec![0, 1, 2], Layout::multiple(2))).unwrap();
     let printed = Document::open(Arc::new(out.clone())).unwrap();
-    let pages = pdfcraft_model::pages(&printed);
+    let pages = folio_model::pages(&printed);
     assert_eq!(pages.len(), 2);
     assert_eq!(pages[0].crop(&printed), [0.0, 0.0, 792.0, 612.0]);
     // The source pages are form XObjects holding their content.
@@ -1434,15 +1434,15 @@ fn text_direction_is_read_from_text_and_form_matrices() {
 fn imposed_pages_preserve_large_user_unit_matrices() {
     let (unit, mode) = (75000.0, SizeMode::Fit);
     let mut doc = fixture(1);
-    let page = pdfcraft_model::pages(&doc)[0].obj;
+    let page = folio_model::pages(&doc)[0].obj;
     doc.update_dict(page, |d| d.set(b"UserUnit".to_vec(), Object::Real(unit))).unwrap();
     let out = impose(&doc, &Settings { content: Content::Document, ..settings(vec![0], Layout::Size(mode)) }).unwrap();
     let printed = Document::open(Arc::new(out)).unwrap();
-    let page = &pdfcraft_model::pages(&printed)[0];
+    let page = &folio_model::pages(&printed)[0];
     let contents = printed.resolve(page.dict.get(b"Contents").unwrap());
     let Object::Stream(stream) = &*contents else { panic!("sheet content") };
     let bytes = stream.decoded().unwrap();
-    let parsed = pdfcraft_content::parse(&bytes);
+    let parsed = folio_content::parse(&bytes);
     assert_eq!(parsed.skipped, 0);
     let cms: Vec<_> = parsed.ops.iter().filter(|op| op.is("cm")).collect();
     assert_eq!(cms.len(), 2, "placement and source-to-display matrices");
@@ -1528,7 +1528,7 @@ fn a_selected_area_prints_alone_fitted_or_at_actual_size() {
     // The print-ready PDF has one sheet with only that area.
     let bytes = impose(&fixture(1), &Settings { area: Some(area), ..settings(vec![0], Layout::Size(SizeMode::Actual)) }).unwrap();
     let out = Document::open(Arc::new(bytes)).unwrap();
-    assert_eq!(pdfcraft_model::pages(&out).len(), 1);
+    assert_eq!(folio_model::pages(&out).len(), 1);
 }
 
 /// `output_within` (#1818): the bounded wait every platform's `lpoptions` call goes through.
@@ -1632,7 +1632,7 @@ fn repeated_content_references_share_one_decode_budget() {
     let stream = doc.add(Stream::flate(Dict::new(), &vec![b' '; 1 << 20]));
     let page: Dict = [(b"Contents".to_vec(), Object::Array(vec![Object::Ref(stream); 300]))].into_iter().collect();
     let data = decoded_contents(&doc, &page, &mut DecodeBudget::page());
-    assert!(data.is_none_or(|d| d.len() <= pdfcraft_cos::MAX_PAGE_DECODED + 300));
+    assert!(data.is_none_or(|d| d.len() <= folio_cos::MAX_PAGE_DECODED + 300));
 }
 
 /// 20 draws of a form that draws the next form 20 times, four levels down: 168,420 form
@@ -1662,7 +1662,7 @@ fn text_direction_stops_at_the_form_budget() {
     let res = form_fanout(&mut doc);
     let mut score = 0;
     text_direction(&doc, "/X Do ".repeat(20).as_bytes(), &res, Matrix::IDENTITY, 0, &mut score, &mut DecodeBudget::page());
-    assert!(score > 0 && score <= pdfcraft_cos::MAX_PAGE_FORMS as i64, "score {score}");
+    assert!(score > 0 && score <= folio_cos::MAX_PAGE_FORMS as i64, "score {score}");
 }
 
 /// A form refused by the spent budget is left out; the text drawn after it still counts.
@@ -1801,13 +1801,13 @@ fn contents_pieces_join_with_a_space_across_a_trailing_comment() {
 
     let form_strings = |imposed: Vec<u8>| -> Vec<Vec<u8>> {
         let out = Document::open(Arc::new(imposed)).unwrap();
-        let page = &pdfcraft_model::pages(&out)[0];
+        let page = &folio_model::pages(&out)[0];
         let res = out.resolve(page.dict.get(b"Resources").unwrap()).as_dict().cloned().unwrap();
         let xo = out.resolve(res.get(b"XObject").unwrap()).as_dict().cloned().unwrap();
         let form_obj = out.resolve(xo.get(b"P0").unwrap());
         let Object::Stream(form) = &*form_obj else { panic!("form stream") };
         let body = form.decoded().unwrap();
-        pdfcraft_content::parse(&body)
+        folio_content::parse(&body)
             .ops
             .into_iter()
             .filter(|op| op.op == b"Tj")
@@ -1970,10 +1970,10 @@ fn overlapping_paper_discovery_two_sided_and_queue_queries() {
 #[test]
 fn a_page_form_without_annotations_shares_the_pages_indirect_resources() {
     let mut doc = fixture(2);
-    let pages = pdfcraft_model::pages(&doc);
+    let pages = folio_model::pages(&doc);
     let res = doc.add(Object::Dict([(b"Font".to_vec(), Object::Dict(Dict::new()))].into_iter().collect()));
     doc.update_dict(pages[1].obj, |d| d.set(b"Resources".to_vec(), Object::Ref(res))).unwrap();
-    let pages = pdfcraft_model::pages(&doc);
+    let pages = folio_model::pages(&doc);
     let form = imposition::page_form(&mut doc, &pages, 1, Content::default(), &mut Default::default()).unwrap();
     let Object::Stream(s) = &*doc.get(form) else { panic!("form stream") };
     assert_eq!(s.dict.get(b"Resources"), Some(&Object::Ref(res)));

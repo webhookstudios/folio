@@ -218,7 +218,7 @@ mod tests {
     use crate::CloseRequest;
     use crate::editing::SaveTarget;
     use eframe::App as _;
-    use pdfcraft_engine::{Edit, FieldValue};
+    use folio_engine::{Edit, FieldValue};
     use std::path::PathBuf;
     use std::sync::Arc;
 

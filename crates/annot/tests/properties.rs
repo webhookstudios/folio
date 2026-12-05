@@ -23,8 +23,8 @@ mod support {
     pub mod fixture;
 }
 
-use pdfcraft_annot::{LineEnding, Markup, Meta, NewAnnotation, NoteIcon, Shape, Style, add_annotation, props, summaries};
-use pdfcraft_cos::Document;
+use folio_annot::{LineEnding, Markup, Meta, NewAnnotation, NoteIcon, Shape, Style, add_annotation, props, summaries};
+use folio_cos::Document;
 use proptest::prelude::*;
 
 use support::bytes;

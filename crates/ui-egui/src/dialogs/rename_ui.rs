@@ -2,10 +2,10 @@
 //! closing it. The tab, the undo history and the view stay as they are; Recent files, Reopen Closed
 //! Tab and the file watcher follow the new name. A document with unsaved changes is saved first
 //! ("Save and Rename"), so the renamed file is always the version on screen (Acrobat on macOS asks
-//! the same). The name's rules are the engine's ([`pdfcraft_engine::new_file_name`]).
+//! the same). The name's rules are the engine's ([`folio_engine::new_file_name`]).
 
 use egui::{Align, Layout};
-use pdfcraft_engine::DocId;
+use folio_engine::DocId;
 
 use crate::{Dialog, PdfCraftApp, theme, widgets};
 
@@ -132,7 +132,7 @@ pub(crate) fn body(app: &mut PdfCraftApp, ui: &mut egui::Ui) -> (bool, bool) {
         field.request_focus();
     }
     // Checked as it is typed: the reason shows under the field and Rename waits for a usable name.
-    let check = pdfcraft_engine::rename_target(std::path::Path::new(&path), &draft.name);
+    let check = folio_engine::rename_target(std::path::Path::new(&path), &draft.name);
     let t = theme::Tokens::get(ui.ctx());
     match &check {
         Err(e) => {
@@ -242,7 +242,7 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let mut h = harness(&dir);
         let id = h.state().views[0].id;
-        h.state_mut().apply_edit(pdfcraft_engine::Edit::SetInfo { key: "Title".into(), value: "Saved first".into() });
+        h.state_mut().apply_edit(folio_engine::Edit::SetInfo { key: "Title".into(), value: "Saved first".into() });
         h.run_steps(3);
         assert!(h.state().session.get(id).unwrap().dirty);
         open_rename(&mut h, "first.pdf (edited)"); // an edited tab says so to assistive technology
@@ -266,7 +266,7 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let mut h = harness(&dir);
         let id = h.state().views[0].id;
-        h.state_mut().apply_edit(pdfcraft_engine::Edit::SetInfo { key: "Title".into(), value: "Unsaved".into() });
+        h.state_mut().apply_edit(folio_engine::Edit::SetInfo { key: "Title".into(), value: "Unsaved".into() });
         h.run_steps(3);
         open_rename(&mut h, "first.pdf (edited)");
         type_name(&mut h, "second");

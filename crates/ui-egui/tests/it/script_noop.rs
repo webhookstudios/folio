@@ -1,7 +1,7 @@
 //! A script button with no convertible characters must not rewrite hidden source text.
 use egui_kittest::{Harness, kittest::Queryable};
-use pdfcraft_render::{PageRenderer, RenderRequest};
-use pdfcraft_ui_egui::PdfCraftApp;
+use folio_render::{PageRenderer, RenderRequest};
+use folio_ui_egui::PdfCraftApp;
 use std::sync::Arc;
 
 fn hidden_text() -> Vec<u8> {

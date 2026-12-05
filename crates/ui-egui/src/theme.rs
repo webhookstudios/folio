@@ -463,10 +463,10 @@ pub fn installed_font_definitions(cjk: CjkPreference) -> FontDefinitions {
                 stack.push(name.to_owned());
             }
         }
-        let need = installed_fallback_need(cjk, !pdfcraft_fonts::ui_chinese_fonts().is_empty());
+        let need = installed_fallback_need(cjk, !folio_fonts::ui_chinese_fonts().is_empty());
         if let Some(data) = fallback(need) {
             fonts.font_data.insert(SYSTEM_FALLBACK.to_owned(), data);
-            let japanese: Vec<String> = pdfcraft_fonts::ui_japanese_fonts().iter().map(|f| f.name()).collect();
+            let japanese: Vec<String> = folio_fonts::ui_japanese_fonts().iter().map(|f| f.name()).collect();
             for stack in fonts.families.values_mut() {
                 let at = match need {
                     Need::Other => None,
@@ -543,7 +543,7 @@ fn font_definitions_for_platform(prefer_hans: bool, platform: FontPolicyPlatform
     add(&mut fonts, "PublicSans-SemiBold", include_bytes!("../../../assets/fonts/PublicSans-SemiBold.ttf"));
     add(&mut fonts, "YoungSerif", include_bytes!("../../../assets/fonts/YoungSerif-Regular.ttf"));
     // Shared with typed signatures' fallback glyphs, so the font is embedded once.
-    add(&mut fonts, "Inter", pdfcraft_fonts::INTER_REGULAR);
+    add(&mut fonts, "Inter", folio_fonts::INTER_REGULAR);
     add(&mut fonts, "Inter-Medium", include_bytes!("../../../assets/fonts/Inter-Medium.ttf"));
     add(&mut fonts, "Inter-SemiBold", include_bytes!("../../../assets/fonts/Inter-SemiBold.ttf"));
     add(&mut fonts, "JetBrainsMono", include_bytes!("../../../assets/fonts/JetBrainsMono-Regular.ttf"));
@@ -557,7 +557,7 @@ fn font_definitions_for_platform(prefer_hans: bool, platform: FontPolicyPlatform
     mono.insert(1, "PublicSans".to_owned());
     mono.insert(2, "Inter".to_owned());
     // The same static bytes pdfcraft-fonts uses for Japanese/Chinese text in PDFs: one copy, not two.
-    for face in pdfcraft_fonts::ui_cjk_fonts(prefer_hans) {
+    for face in folio_fonts::ui_cjk_fonts(prefer_hans) {
         let name = face.name();
         // Japanese and Chinese faces have distinct family names, so no collision here.
         if !fonts.font_data.contains_key(&name) {
@@ -570,12 +570,12 @@ fn font_definitions_for_platform(prefer_hans: bool, platform: FontPolicyPlatform
     // Arabic-script faces (file names, document titles), Telugu faces (the Telugu interface,
     // file names), Hebrew faces (file names, text being edited), Thai faces and Devanagari faces
     // (the Hindi interface) after the CJK ones; the ranges don't overlap.
-    for face in pdfcraft_fonts::ui_arabic_fonts()
+    for face in folio_fonts::ui_arabic_fonts()
         .into_iter()
-        .chain(pdfcraft_fonts::ui_telugu_fonts())
-        .chain(pdfcraft_fonts::ui_hebrew_fonts())
-        .chain(pdfcraft_fonts::ui_thai_fonts())
-        .chain(pdfcraft_fonts::ui_devanagari_fonts())
+        .chain(folio_fonts::ui_telugu_fonts())
+        .chain(folio_fonts::ui_hebrew_fonts())
+        .chain(folio_fonts::ui_thai_fonts())
+        .chain(folio_fonts::ui_devanagari_fonts())
     {
         let name = face.name();
         if !fonts.font_data.contains_key(&name) {

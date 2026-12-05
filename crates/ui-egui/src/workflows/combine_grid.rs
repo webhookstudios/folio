@@ -18,7 +18,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use egui::{Align2, Color32, CornerRadius, Rect, Sense, Stroke, TextureHandle, Vec2, pos2, vec2};
-use pdfcraft_render::{RenderConfig, RenderPool, RenderRequest, Retiring};
+use folio_render::{RenderConfig, RenderPool, RenderRequest, Retiring};
 
 use crate::PdfCraftApp;
 use crate::combine_ui::{CombineFile, ERROR, Lock, RowAction, WARNING};

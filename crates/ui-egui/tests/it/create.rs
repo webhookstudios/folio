@@ -1,6 +1,6 @@
 //! Create a PDF and Reduce File Size in the real shell.
 
-use pdfcraft_ui_egui::PdfCraftApp;
+use folio_ui_egui::PdfCraftApp;
 
 fn png() -> Vec<u8> {
     let img = craft_image_codecs::Image::from_u8(8, 4, craft_image_codecs::ChannelLayout::Rgb, vec![120u8; 8 * 4 * 3]).unwrap();
@@ -141,7 +141,7 @@ fn reduce_file_size_saves_nothing_when_the_file_is_already_small() {
 
 #[test]
 fn clipboard_images_and_text_become_new_pdfs() {
-    use pdfcraft_ui_egui::Clip;
+    use folio_ui_egui::Clip;
     let mut app = PdfCraftApp::new();
     app.set_option("language", "en").unwrap();
     app.create_from_clip(Clip::Image { width: 40, height: 20, rgba: [10u8, 20, 30, 255].repeat(40 * 20) }).unwrap();
@@ -176,7 +176,7 @@ fn the_pdf_optimizer_dialog_saves_an_optimized_copy() {
     h.get_by_label("PDF Optimizer");
     h.get_by_label("Color Images");
     h.get_by_label("Monochrome Images");
-    assert_eq!(h.state().optimize_draft.settings.mono, pdfcraft_engine::optimize::MonoSettings::REDUCE);
+    assert_eq!(h.state().optimize_draft.settings.mono, folio_engine::optimize::MonoSettings::REDUCE);
     // Monochrome Images ▸ Downsample to can be turned off.
     h.get_by_label("Downsample to").click();
     h.run_steps(2);
@@ -190,7 +190,7 @@ fn the_pdf_optimizer_dialog_saves_an_optimized_copy() {
     h.run_steps(1);
     {
         let d = &h.state().optimize_draft;
-        assert!(d.settings.discard_tags && d.discard == vec![pdfcraft_engine::Hidden::Metadata]);
+        assert!(d.settings.discard_tags && d.discard == vec![folio_engine::Hidden::Metadata]);
     }
     h.get_by_label("OK").click();
     // The click is handled next frame. The optimization then runs on a worker thread and the
@@ -211,7 +211,7 @@ fn the_pdf_optimizer_dialog_saves_an_optimized_copy() {
 fn the_pdf_optimizer_dialog_picks_a_preset() {
     use egui_kittest::Harness;
     use egui_kittest::kittest::Queryable;
-    use pdfcraft_engine::optimize::Preset;
+    use folio_engine::optimize::Preset;
     let mut h = Harness::builder().with_size(egui::vec2(1200.0, 800.0)).build_eframe(|_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
@@ -239,7 +239,7 @@ fn the_pdf_optimizer_dialog_picks_a_preset() {
     h.run_steps(4);
     h.get_by_label("PDF 2.0").click();
     h.run_steps(2);
-    assert_eq!(h.state().optimize_draft.settings.compatibility, pdfcraft_engine::optimize::Compatibility::Pdf2_0);
+    assert_eq!(h.state().optimize_draft.settings.compatibility, folio_engine::optimize::Compatibility::Pdf2_0);
     h.get_by_label("Clean Up").click();
     h.run_steps(2);
     assert!(h.state().optimize_draft.settings.object_streams);
@@ -260,7 +260,7 @@ fn mixed_files(app: &PdfCraftApp) -> Vec<(String, Vec<u8>)> {
 
 #[test]
 fn separate_batch_creates_one_pdf_per_source_without_replacing_existing_files() {
-    use pdfcraft_ui_egui::FilePurpose;
+    use folio_ui_egui::FilePurpose;
     let dir = std::env::temp_dir().join(format!("pdfcraft-separate-batch-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
@@ -313,7 +313,7 @@ fn multiple_files_open_as_one_document_in_the_page_grid() {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
         let files = mixed_files(&app);
-        app.use_files(pdfcraft_ui_egui::FilePurpose::CreateMultiple, files);
+        app.use_files(folio_ui_egui::FilePurpose::CreateMultiple, files);
         app
     });
     h.run_steps(4);
@@ -352,7 +352,7 @@ fn multiple_files_open_as_one_document_in_the_page_grid() {
 fn multiple_files_that_cannot_be_converted_open_nothing() {
     let mut app = PdfCraftApp::new();
     app.set_option("language", "en").unwrap();
-    app.use_files(pdfcraft_ui_egui::FilePurpose::CreateMultiple, vec![("report.docx".into(), b"PK\x03\x04".to_vec())]);
+    app.use_files(folio_ui_egui::FilePurpose::CreateMultiple, vec![("report.docx".into(), b"PK\x03\x04".to_vec())]);
     assert!(app.views.is_empty());
     assert!(app.toast.is_some());
 }
@@ -363,7 +363,7 @@ fn multiple_files_past_a_thousand_are_all_used() {
     app.set_option("language", "en").unwrap();
     let pdf = app.session.create_from_text("a", "from a pdf").unwrap();
     let files: Vec<(String, Vec<u8>)> = (0..1001).map(|i| (format!("f{i}.pdf"), pdf.to_vec())).collect();
-    app.use_files(pdfcraft_ui_egui::FilePurpose::CreateMultiple, files);
+    app.use_files(folio_ui_egui::FilePurpose::CreateMultiple, files);
     assert_eq!(app.views.len(), 1);
     let doc = app.session.get(app.views[0].id).unwrap();
     assert_eq!(doc.info.pages.len(), 1001, "every picked file is used, in order");
@@ -374,7 +374,7 @@ fn multiple_files_past_a_thousand_are_all_used() {
 /// (CodeRabbit on #5651: a Letter host alone would not tell a hard-coded Letter apart).
 #[test]
 fn a_blank_page_is_on_the_system_regions_paper() {
-    use pdfcraft_ui_egui::paper::Paper;
+    use folio_ui_egui::paper::Paper;
     assert_eq!(PdfCraftApp::new().blank_paper, Paper::system());
     for paper in [Paper::A4, Paper::Letter] {
         let mut app = PdfCraftApp::new();

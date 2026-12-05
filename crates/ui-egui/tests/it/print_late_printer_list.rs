@@ -2,9 +2,9 @@
 //! the printer it names is the one the dialog already has.
 
 use egui_kittest::Harness;
-use pdfcraft_engine::print::spool::Printer;
-use pdfcraft_engine::print::{PAPERS, SizeMode};
-use pdfcraft_ui_egui::{PdfCraftApp, PrinterSetup};
+use folio_engine::print::spool::Printer;
+use folio_engine::print::{PAPERS, SizeMode};
+use folio_ui_egui::{PdfCraftApp, PrinterSetup};
 use std::sync::{Arc, Mutex};
 
 fn harness() -> Harness<'static, PdfCraftApp> {

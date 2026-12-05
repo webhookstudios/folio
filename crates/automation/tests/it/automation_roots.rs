@@ -7,9 +7,9 @@
 
 use std::path::{Path, PathBuf};
 
-use pdfcraft_automation::Automation;
-use pdfcraft_automation::file_access::AutomationRoots;
-use pdfcraft_automation::mcp::McpServer;
+use folio_automation::Automation;
+use folio_automation::file_access::AutomationRoots;
+use folio_automation::mcp::McpServer;
 use serde_json::{Value, json};
 
 /// A 1x1 PNG, so the tools that take a picture have something real to read.
@@ -107,7 +107,7 @@ fn refused(server: &mut McpServer, name: &str, args: Value, why: &str) {
 
 /// The text of document 1, through the resource a client can read it with.
 fn text_of(server: &mut McpServer, doc: u64) -> String {
-    rpc(server, "resources/read", json!({"uri": format!("pdfcraft://doc/{doc}/text")}))["result"]["contents"][0]["text"]
+    rpc(server, "resources/read", json!({"uri": format!("folio://doc/{doc}/text")}))["result"]["contents"][0]["text"]
         .as_str()
         .unwrap_or_default()
         .to_owned()

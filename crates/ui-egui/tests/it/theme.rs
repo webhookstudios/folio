@@ -2,8 +2,8 @@
 
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
-use pdfcraft_ui_egui::PdfCraftApp;
-use pdfcraft_ui_egui::theme::{ThemeKind, ThemePreference, Tokens};
+use folio_ui_egui::PdfCraftApp;
+use folio_ui_egui::theme::{ThemeKind, ThemePreference, Tokens};
 
 fn harness() -> Harness<'static, PdfCraftApp> {
     let mut h = Harness::builder().with_size(egui::vec2(1100.0, 800.0)).build_eframe(|_cc| {

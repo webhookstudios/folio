@@ -18,9 +18,9 @@ use crate::canvas::PageToolContext;
 use crate::theme::{self, Tokens};
 use crate::{LeftPanel, PdfCraftApp, icons, widgets};
 use egui::{Align2, Color32, CornerRadius, Pos2, Rect, Sense, Shape, Stroke, Vec2, pos2, vec2};
-use pdfcraft_cos::ObjRef;
-use pdfcraft_engine::form_scripts::{CalcOp, Calculate, format_value};
-use pdfcraft_engine::{CalculatedField, CalculationIssue, CalculationOrder, Edit, FormField, FormFieldKind};
+use folio_cos::ObjRef;
+use folio_engine::form_scripts::{CalcOp, Calculate, format_value};
+use folio_engine::{CalculatedField, CalculationIssue, CalculationOrder, Edit, FormField, FormFieldKind};
 
 /// Links and steps on the page, which is paper white in either theme.
 const LINK_OK: Color32 = Color32::from_rgb(0x1B, 0x63, 0xE0);
@@ -131,7 +131,7 @@ impl Focus {
 }
 
 impl CalcOrderView {
-    fn listed(&mut self, doc: &pdfcraft_engine::Document) -> Arc<Listed> {
+    fn listed(&mut self, doc: &folio_engine::Document) -> Arc<Listed> {
         let generation = doc.edit_generation();
         if let Some(listed) = self.current(generation) {
             return listed;

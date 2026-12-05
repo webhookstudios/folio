@@ -13,7 +13,7 @@
 //!   the CPU when `CRYPTO_library_init` is called instead of in a static initializer before
 //!   `main`.
 //! - [`run_without_cpu_override`], the first thing each executable's `main` does, runs the
-//!   program again without the variable. Then `main` calls `pdfcraft_sign::init_crypto`, so the
+//!   program again without the variable. Then `main` calls `folio_sign::init_crypto`, so the
 //!   CPU is detected at start as before, and every operation gets its fast code.
 //!
 //! Removing the variable from this process instead wouldn't work: aws-lc reads it through the C

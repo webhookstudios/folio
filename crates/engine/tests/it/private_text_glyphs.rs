@@ -1,6 +1,6 @@
 //! Private acceptance input stays outside the repository; no private pixels/fonts are emitted.
-use pdfcraft_engine::{BlockStyle, Edit, Session};
-use pdfcraft_render::{PageRenderer, RenderRequest};
+use folio_engine::{BlockStyle, Edit, Session};
+use folio_render::{PageRenderer, RenderRequest};
 use std::sync::Arc;
 
 fn pixels(bytes: Arc<Vec<u8>>, page: usize) -> Vec<u8> {

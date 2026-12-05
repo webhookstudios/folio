@@ -15,8 +15,8 @@ use craft_xfdf::grammar::{
 /// references: other tools write comments straight into the page's array, without an object of
 /// their own, and those copy too.
 fn annots_with_replies(doc: &Document, which: &[(usize, usize)]) -> HashSet<(usize, usize)> {
-    let pages = pdfcraft_model::pages(doc);
-    let annots = |p: &pdfcraft_model::Page| -> Vec<Object> {
+    let pages = folio_model::pages(doc);
+    let annots = |p: &folio_model::Page| -> Vec<Object> {
         p.dict.get(b"Annots").map(|a| doc.resolve(a)).and_then(|a| a.as_array().cloned()).unwrap_or_default()
     };
     /// An annotation's position, its reference (when it has one) and its parent's (`/IRT`).
@@ -77,7 +77,7 @@ fn own_keys(d: &Dict) -> Option<String> {
     // Each value must also write as text: XML can't hold raw bytes.
     let writes_as_text = |v: &Object| {
         let mut out = Vec::new();
-        pdfcraft_cos::serialize(v, &mut out);
+        folio_cos::serialize(v, &mut out);
         std::str::from_utf8(&out).is_ok()
     };
     for (k, v) in d.iter().filter(|(k, v)| k.starts_with(b"PC") && portable(v, 0) && writes_as_text(v)) {
@@ -87,7 +87,7 @@ fn own_keys(d: &Dict) -> Option<String> {
         return None;
     }
     let mut out = Vec::new();
-    pdfcraft_cos::serialize(&Object::Dict(keys), &mut out);
+    folio_cos::serialize(&Object::Dict(keys), &mut out);
     String::from_utf8(out).ok()
 }
 
@@ -109,7 +109,7 @@ fn read_own_keys(node: &craft_xml::El, ns: &[(String, String)], d: &mut Dict) {
         }
     }
     let Some(text) = keys_text.filter(|t| t.len() <= MAX_OWN_KEYS) else { return };
-    let Ok(Object::Dict(keys)) = pdfcraft_cos::Lexer::new(text.as_bytes(), 0).object() else { return };
+    let Ok(Object::Dict(keys)) = folio_cos::Lexer::new(text.as_bytes(), 0).object() else { return };
     for (k, v) in keys.iter().filter(|(k, v)| k.starts_with(b"PC") && portable(v, 0)) {
         if !d.contains(k) {
             d.set(k.clone(), v.clone());
@@ -243,7 +243,7 @@ fn read_format(node: &craft_xml::El, d: &mut Dict) {
 /// (`/IRT`, ISO 32000-2 §12.5.6.2; a Replace Text pair is such a group), a name new to the
 /// document for this export, so the link survives the round trip. Made-up names are never written
 /// into the PDF.
-fn annotation_names(doc: &Document, pages: &[pdfcraft_model::Page], only: Option<&HashSet<(usize, usize)>>) -> HashMap<ObjRef, String> {
+fn annotation_names(doc: &Document, pages: &[folio_model::Page], only: Option<&HashSet<(usize, usize)>>) -> HashMap<ObjRef, String> {
     let mut names: HashMap<ObjRef, String> = HashMap::new();
     let mut unnamed: Vec<(usize, usize, ObjRef)> = Vec::new();
     let mut targets: HashSet<ObjRef> = HashSet::new();
@@ -353,7 +353,7 @@ fn xfdf_annot_children(doc: &Document, out: &mut String, d: &Dict, pi: usize, ap
 
 /// `own`: write each comment's PdfCraft keys too (see [`own_keys`]), for a copy and paste.
 fn xfdf_annots(doc: &Document, out: &mut String, only: Option<&HashSet<(usize, usize)>>, own: bool) {
-    let pages = pdfcraft_model::pages(doc);
+    let pages = folio_model::pages(doc);
     // NM of every annotation, for inreplyto. A selected or replied-to annotation without one
     // (other tools leave /NM out) gets a name for this export, so its replies still find it.
     let names = annotation_names(doc, &pages, only);
@@ -465,7 +465,7 @@ fn xfdf_fields(doc: &Document, out: &mut String) {
         index: std::collections::HashMap<String, usize>,
     }
     let mut root = Node::default();
-    for f in pdfcraft_forms::fields(doc) {
+    for f in folio_forms::fields(doc) {
         if matches!(f.kind, FieldKind::PushButton | FieldKind::Signature) {
             continue;
         }
@@ -602,9 +602,9 @@ pub fn comment_outlines(text: &str) -> Vec<Outline> {
             // A Fill & Sign mark: its tick, cross, dot or line, as its appearance draws it.
             "stamp"
                 if let Some(rect) = rect
-                    && let Some(mark) = node.attr("icon").and_then(|i| pdfcraft_annot::FillMark::from_name(i.as_bytes())) =>
+                    && let Some(mark) = node.attr("icon").and_then(|i| folio_annot::FillMark::from_name(i.as_bytes())) =>
             {
-                if mark == pdfcraft_annot::FillMark::Dot {
+                if mark == folio_annot::FillMark::Dot {
                     let r = (rect[2] - rect[0]).min(rect[3] - rect[1]) * 0.3;
                     let (cx, cy) = ((rect[0] + rect[2]) / 2.0, (rect[1] + rect[3]) / 2.0);
                     out.push(Outline::Rect { rect: [cx - r, cy - r, cx + r, cy + r], round: true, color });
@@ -637,7 +637,7 @@ pub fn comment_outlines(text: &str) -> Vec<Outline> {
                             da.set(b"DA".to_vec(), PdfString::literal(s.as_bytes().to_vec()));
                         }
                     }
-                    let (text_color, size) = pdfcraft_annot::appearance::parse_da(&da);
+                    let (text_color, size) = folio_annot::appearance::parse_da(&da);
                     let fringe = node.attr("fringe").map(csv).filter(|f| callout.is_some() && f.len() == 4 && f.iter().all(|v| v.is_finite()));
                     let rect = match fringe.as_deref() {
                         Some([l, b, r, t]) => [rect[0] + l, rect[1] + b, rect[2] - r, rect[3] - t],
@@ -719,7 +719,7 @@ pub fn export_xfdf(doc: &Document, comments: bool, fields: bool, file: &str) -> 
 
 /// Set the values of fields named in `values` (full names), counting what took.
 pub(crate) fn apply_values(doc: &mut Document, values: &[(String, Vec<String>)], report: &mut Report) {
-    let all = pdfcraft_forms::fields(doc);
+    let all = folio_forms::fields(doc);
     // The first field of a name, as the scan it replaces found it.
     let mut by_name: std::collections::HashMap<&str, usize> = std::collections::HashMap::new();
     for (i, f) in all.iter().enumerate() {
@@ -734,7 +734,7 @@ pub(crate) fn apply_values(doc: &mut Document, values: &[(String, Vec<String>)],
             FieldKind::Radio => FieldValue::Radio((!first.is_empty() && first != "Off").then_some(first)),
             // XML, CSV and text hold a multi-select list's values in one cell, joined by ", "
             // (as export_data writes them); split it unless the whole cell is one option.
-            FieldKind::List if f.has(pdfcraft_forms::flags::MULTI_SELECT) && vals.len() == 1 && !f.options.iter().any(|(e, _)| *e == first) => {
+            FieldKind::List if f.has(folio_forms::flags::MULTI_SELECT) && vals.len() == 1 && !f.options.iter().any(|(e, _)| *e == first) => {
                 FieldValue::Choice(first.split(", ").filter(|v| !v.is_empty()).map(str::to_string).collect())
             }
             FieldKind::Combo | FieldKind::List => FieldValue::Choice(vals.iter().filter(|v| !v.is_empty()).cloned().collect()),
@@ -743,9 +743,9 @@ pub(crate) fn apply_values(doc: &mut Document, values: &[(String, Vec<String>)],
         // Read-only fields still take imported data, as in Acrobat.
         let ro = f.read_only();
         if ro {
-            let _ = doc.update_dict(f.obj, |d| d.set(b"Ff".to_vec(), Object::Int((f.flags & !pdfcraft_forms::flags::READ_ONLY) as i64)));
+            let _ = doc.update_dict(f.obj, |d| d.set(b"Ff".to_vec(), Object::Int((f.flags & !folio_forms::flags::READ_ONLY) as i64)));
         }
-        match pdfcraft_forms::set_value(doc, name, &v) {
+        match folio_forms::set_value(doc, name, &v) {
             Ok(()) => report.fields += 1,
             Err(_) => report.rejected.push(name.clone()),
         }
@@ -1054,7 +1054,7 @@ pub(crate) fn place(doc: &mut Document, page_ref: ObjRef, mut d: Dict) -> Result
     };
     // Otherwise our own appearance where we can draw one; others keep none (viewers draw a default).
     if !keep_appearance {
-        let drawn = pdfcraft_annot::set_appearance(doc, r);
+        let drawn = folio_annot::set_appearance(doc, r);
         // A redaction mark that removes something but shows nothing is refused: applying it
         // would remove content the reviewer never saw marked.
         if let Err(why) = drawn
@@ -1134,7 +1134,7 @@ pub(crate) fn import_xfdf_with(
         return Err(DataError::UnknownFormat);
     }
     let mut report = Report::default();
-    let pages: Vec<ObjRef> = pdfcraft_model::pages(doc).iter().map(|p| p.obj).collect();
+    let pages: Vec<ObjRef> = folio_model::pages(doc).iter().map(|p| p.obj).collect();
     if let Some(p) = target_page
         && p >= pages.len()
     {
@@ -1233,7 +1233,7 @@ pub(crate) fn import_xfdf_with(
 }
 
 pub(crate) fn find_by_name(doc: &Document, nm: &str) -> Option<ObjRef> {
-    for p in pdfcraft_model::pages(doc) {
+    for p in folio_model::pages(doc) {
         for a in p.dict.get(b"Annots").map(|a| doc.resolve(a)).and_then(|a| a.as_array().cloned()).unwrap_or_default() {
             if let Some(r) = a.as_ref()
                 && doc.get(r).as_dict().and_then(|d| text_of(doc, d, b"NM")).as_deref() == Some(nm)

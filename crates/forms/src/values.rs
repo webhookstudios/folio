@@ -684,7 +684,7 @@ fn redraw(doc: &mut Document, f: &Field, values: &[String], scripts: &mut dyn Sc
         };
         undrawn |= missing.is_some();
         // Thai glyphs are streams of their own.
-        pdfcraft_fonts::shaped_text::store_streams(doc, &mut stream.dict);
+        folio_fonts::shaped_text::store_streams(doc, &mut stream.dict);
         let existing_ap = in_place
             .then(|| {
                 doc.get(w.obj)
@@ -708,7 +708,7 @@ fn redraw(doc: &mut Document, f: &Field, values: &[String], scripts: &mut dyn Sc
         doc.update_dict(w.obj, |d| {
             d.set(b"AP".to_vec(), Object::Dict(apd));
             d.remove(b"AS");
-            pdfcraft_fonts::set_undrawn_mark(d, missing);
+            folio_fonts::set_undrawn_mark(d, missing);
         })?;
     }
     if undrawn {
@@ -721,7 +721,7 @@ fn redraw(doc: &mut Document, f: &Field, values: &[String], scripts: &mut dyn Sc
 /// such a value): `/NeedAppearances` then asks other viewers to draw the fields from their values
 /// with fonts that have those characters (the interactive form dictionary, §12.7.3). Not in a
 /// document that declares PDF/A, which forbids it: there the widget's mark
-/// (`pdfcraft_fonts::UNDRAWN_MARK`) is all, and the edit's report says the `?` shows everywhere.
+/// (`folio_fonts::UNDRAWN_MARK`) is all, and the edit's report says the `?` shows everywhere.
 pub(crate) fn ask_viewers_to_redraw(doc: &mut Document) -> Result<(), FormError> {
     // The form's own flag first: once it is set, the metadata needn't be decoded again for each
     // field drawn after.

@@ -1,5 +1,5 @@
 [package]
-name = "pdfcraft-xfa"
+name = "folio-xfa"
 description = "XFA forms: reads a dynamic form's XDP packets and lays its template out as PDF pages and AcroForm fields"
 version.workspace = true
 edition.workspace = true
@@ -11,9 +11,9 @@ repository.workspace = true
 workspace = true
 
 [dependencies]
-craft-xfa = { version = "0.1.0", git = "https://github.com/storytold/craft-libs", rev = "23acc704933a9a5619a5cd1cddc9bb1fb5a9b2d3" }
-pdfcraft-cos = { workspace = true }
-pdfcraft-fonts = { workspace = true }
+craft-xfa = { version = "0.1.0", git = "https://github.com/webhookstudios/craft-libs", rev = "23acc704933a9a5619a5cd1cddc9bb1fb5a9b2d3" }
+folio-cos = { workspace = true }
+folio-fonts = { workspace = true }
 craft-xml = { workspace = true }
 base64 = "0.23"
 craft-image-codecs = { workspace = true }

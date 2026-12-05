@@ -14,7 +14,7 @@
 
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 
-use pdfcraft_cos::{DecodeBudget, Dict, Document, ObjRef, Object, PdfString};
+use folio_cos::{DecodeBudget, Dict, Document, ObjRef, Object, PdfString};
 
 mod actions;
 pub mod af;
@@ -75,7 +75,7 @@ pub enum FormError {
     #[error("{0}")]
     Format(String),
     #[error("{0}")]
-    Cos(#[from] pdfcraft_cos::CosError),
+    Cos(#[from] folio_cos::CosError),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
