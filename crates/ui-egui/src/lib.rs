@@ -9,13 +9,15 @@
 // The settings object in `persist` is one `json!` literal past the default limit of 128.
 #![recursion_limit = "256"]
 
-/// PdfCraft as craft-update knows it, with its 128 px icon and accent colour: the update
-/// prompt shows both, and an AppImage's menu entry gets the icon.
+/// Folio as craft-update knows it. Releases come only from webhookstudios/folio, never from
+/// upstream ArtCraft (`storytold/pdfcraft`).
 #[cfg(not(target_arch = "wasm32"))]
 pub const UPDATE_APP: craft_update::app::App = craft_update::app::App {
     icon_png: Some(include_bytes!("../../../assets/app-icon/hicolor/128x128/apps/io.github.webhookstudios.Folio.png")),
     accent: Some([0x24, 0x72, 0x68]),
-    ..craft_update::suite::PDFCRAFT
+    developer: "Webhook Studios",
+    bundle_id_override: Some("io.github.webhookstudios.Folio"),
+    ..craft_update::app::App::new("folio", "Folio", "Reading, organizing and protecting PDFs", "webhookstudios/folio")
 };
 
 use crate::control::Host as _;

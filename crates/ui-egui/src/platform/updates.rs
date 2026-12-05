@@ -9,8 +9,8 @@ use craft_update::{CheckResultDialog, CheckResultResponse};
 
 use crate::PdfCraftApp;
 
-/// Where every PdfCraft release is listed.
-pub const RELEASES_PAGE: &str = "https://github.com/storytold/pdfcraft/releases";
+/// Where every Folio release is listed.
+pub const RELEASES_PAGE: &str = "https://github.com/webhookstudios/folio/releases";
 
 /// Stands in for the network in tests.
 #[cfg(not(target_arch = "wasm32"))]
@@ -323,8 +323,8 @@ mod tests {
         app.updates.updater.offer(craft_update::Release {
             tag: "v99.0.0".into(),
             version: craft_update::parse_version("99.0.0"),
-            name: "PdfCraft 99.0.0".into(),
-            html_url: "https://github.com/storytold/pdfcraft/releases/tag/v99.0.0".into(),
+            name: "Folio 99.0.0".into(),
+            html_url: "https://github.com/webhookstudios/folio/releases/tag/v99.0.0".into(),
             ..Default::default()
         });
         assert!(app.updates.updater.prompt_open());
@@ -332,6 +332,19 @@ mod tests {
         assert!(!app.updates.open, "the result dialog closes");
         assert!(app.updates.updater.prompt_open(), "the prompt stays");
         assert!(app.close_request.is_none(), "the prompt carries the restart");
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn update_app_targets_webhook_studios_folio_not_artcraft() {
+        assert_eq!(crate::UPDATE_APP.id, "folio");
+        assert_eq!(crate::UPDATE_APP.name, "Folio");
+        assert_eq!(crate::UPDATE_APP.repo, "webhookstudios/folio");
+        assert_eq!(crate::UPDATE_APP.developer, "Webhook Studios");
+        assert_eq!(crate::UPDATE_APP.bundle_id(), "io.github.webhookstudios.Folio");
+        assert!(crate::UPDATE_APP.former_ids.is_empty());
+        assert!(crate::UPDATE_APP.former_names.is_empty());
+        assert_eq!(RELEASES_PAGE, "https://github.com/webhookstudios/folio/releases");
     }
 
     #[test]
