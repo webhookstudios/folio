@@ -33,11 +33,13 @@ struct Preset {
     models: &'static [(&'static str, &'static str)],
 }
 
-const CLAUDE_MODELS: [(&str, &str); 4] = [
-    ("claude-opus-5-5", "Claude Opus 5.5"),
-    ("claude-sonnet-5-5", "Claude Sonnet 5.5"),
-    ("claude-haiku-5-5", "Claude Haiku 5.5"),
-    ("claude-fable-5-2", "Claude Fable 5.2"),
+/// The Claude models offered, with list prices in USD per million tokens: input, output, cache
+/// read and 5-minute cache write.
+const CLAUDE_MODELS: [(&str, &str, [f64; 4]); 4] = [
+    ("claude-opus-5-5", "Claude Opus 5.5", [4.0, 20.0, 0.20, 5.0]),
+    ("claude-sonnet-5-5", "Claude Sonnet 5.5", [2.0, 10.0, 0.10, 2.5]),
+    ("claude-haiku-5-5", "Claude Haiku 5.5", [0.10, 0.50, 0.01, 0.125]),
+    ("claude-fable-5-2", "Claude Fable 5.2", [8.0, 40.0, 0.20, 10.0]),
 ];
 
 const PRESETS: [Preset; 4] = [
@@ -250,6 +252,8 @@ fn read_turn_usage(service: &Service, response: &Value) -> Option<TurnUsage> {
     }
 }
 
+/// The cost of one reply in USD: what the service reported, nothing for a model on this
+/// computer, or Claude's list prices. Other services' prices are not known here (`None`).
 fn estimate_cost(service: &Service, model: &str, u: &TurnUsage) -> Option<f64> {
     if let Some(reported) = u.reported_usd {
         return Some(reported);
@@ -257,40 +261,13 @@ fn estimate_cost(service: &Service, model: &str, u: &TurnUsage) -> Option<f64> {
     if service.local() {
         return Some(0.0);
     }
-    let m = model.to_ascii_lowercase();
-    let rates: (f64, f64, f64, f64) = match service {
-        Service::Claude => {
-            if m.contains("opus") {
-                (15.0, 75.0, 1.5, 18.75)
-            } else if m.contains("haiku") {
-                (0.8, 4.0, 0.08, 1.0)
-            } else {
-                (3.0, 15.0, 0.3, 3.75)
-            }
-        }
-        Service::Other { provider: "openai", .. } => {
-            if m.contains("mini") || m.contains("nano") {
-                (0.15, 0.6, 0.075, 0.0)
-            } else {
-                (2.5, 10.0, 1.25, 0.0)
-            }
-        }
-        Service::Other { provider: "gemini", .. } => {
-            if m.contains("pro") {
-                (1.25, 5.0, 0.3125, 0.0)
-            } else {
-                (0.15, 0.6, 0.0375, 0.0)
-            }
-        }
-        Service::Other { provider: "kimi", .. } => (0.6, 2.5, 0.15, 0.0),
-        Service::Other { .. } => return None,
-    };
-    let usd = (u.input_tokens as f64 * rates.0
-        + u.output_tokens as f64 * rates.1
-        + u.cache_read_tokens as f64 * rates.2
-        + u.cache_write_tokens as f64 * rates.3)
-        / 1_000_000.0;
-    Some(usd)
+    let Service::Claude = service else { return None };
+    let model = if model.is_empty() { DEFAULT_CLAUDE_MODEL } else { model };
+    let [input, output, read, write] = CLAUDE_MODELS.iter().find(|(id, ..)| *id == model).map(|(.., p)| *p)?;
+    Some(
+        (u.input_tokens as f64 * input + u.output_tokens as f64 * output + u.cache_read_tokens as f64 * read + u.cache_write_tokens as f64 * write)
+            / 1_000_000.0,
+    )
 }
 
 fn format_usd(usd: f64) -> String {
@@ -383,19 +360,44 @@ fn send(st: &mut State) {
     st.steps += 1;
     let service = st.service.clone();
     let api_key = st.key.clone();
+    let body = request_body(st);
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        let (tx, rx) = channel();
+        st.pending = Some(rx);
+        std::thread::spawn(move || {
+            let _ = tx.send(request(&service, api_key.as_deref(), &body));
+        });
+    }
+    #[cfg(target_arch = "wasm32")]
+    {
+        let _ = (service, api_key, body);
+        st.log.push(Entry::Note(tl!("The Assistant is only available in the desktop app.").to_owned()));
+    }
+}
+
+/// The request for the conversation so far, in the service's own form.
+fn request_body(st: &State) -> Value {
     let tools = assistant_tools::tools_schema();
-    let body = match &service {
-        Service::Claude => json!({
-            "model": if st.claude_model.is_empty() { DEFAULT_CLAUDE_MODEL } else { st.claude_model.as_str() },
-            "max_tokens": 16000,
-            "thinking": {"type": "adaptive"},
-            "output_config": {"effort": "medium"},
-            "fallbacks": "default",
-            "cache_control": {"type": "ephemeral"},
-            "system": SYSTEM,
-            "tools": tools,
-            "messages": st.messages,
-        }),
+    match &st.service {
+        Service::Claude => {
+            let model = if st.claude_model.is_empty() { DEFAULT_CLAUDE_MODEL } else { st.claude_model.as_str() };
+            let mut body = json!({
+                "model": model,
+                "max_tokens": 16000,
+                "thinking": {"type": "adaptive"},
+                "output_config": {"effort": "medium"},
+                "cache_control": {"type": "ephemeral"},
+                "system": SYSTEM,
+                "tools": tools,
+                "messages": st.messages,
+            });
+            // A refused request moves to a model the service picks (not offered for Haiku).
+            if !model.contains("haiku") {
+                body["fallbacks"] = json!("default");
+            }
+            body
+        }
         Service::Other { model, .. } => {
             let functions: Vec<Value> = tools
                 .as_array()
@@ -407,19 +409,6 @@ fn send(st: &mut State) {
             messages.extend(st.messages.iter().cloned());
             json!({"model": model, "messages": messages, "tools": functions})
         }
-    };
-    #[cfg(not(target_arch = "wasm32"))]
-    {
-        let (tx, rx) = channel();
-        st.pending = Some(rx);
-        std::thread::spawn(move || {
-            let _ = tx.send(request(&service, api_key.as_deref(), &body));
-        });
-    }
-    #[cfg(target_arch = "wasm32")]
-    {
-        let _ = (api_key, body);
-        st.log.push(Entry::Note(tl!("The Assistant is only available in the desktop app.").to_owned()));
     }
 }
 
@@ -437,13 +426,17 @@ fn request(service: &Service, api_key: Option<&str>, body: &Value) -> Result<Val
         .new_agent();
     let name = service.name();
     let sent = match service {
-        Service::Claude => agent
-            .post("https://api.anthropic.com/v1/messages")
-            .header("x-api-key", api_key.unwrap_or_default())
-            .header("anthropic-version", "2026-10-21")
-            .header("anthropic-beta", "server-side-fallback-2026-07-01")
-            .header("content-type", "application/json")
-            .send(body.to_string()),
+        Service::Claude => {
+            let mut req = agent
+                .post("https://api.anthropic.com/v1/messages")
+                .header("x-api-key", api_key.unwrap_or_default())
+                .header("anthropic-version", "2026-10-21")
+                .header("content-type", "application/json");
+            if body.get("fallbacks").is_some() {
+                req = req.header("anthropic-beta", "server-side-fallback-2026-07-01");
+            }
+            req.send(body.to_string())
+        }
         Service::Other { address, .. } => {
             let mut req = agent.post(format!("{address}/chat/completions")).header("content-type", "application/json");
             if let Some(k) = api_key {
@@ -801,7 +794,7 @@ fn service_byline(app: &PdfCraftApp, service: &Service) -> String {
     match service {
         Service::Claude => {
             let id = claude_model(app);
-            let label = CLAUDE_MODELS.iter().find(|(i, _)| *i == id).map_or(id, |(_, n)| *n);
+            let label = CLAUDE_MODELS.iter().find(|(i, ..)| *i == id).map_or(id, |(_, n, _)| *n);
             crate::i18n::fmt(tl!("Using {model}"), &[("model", label)])
         }
         Service::Other { model, provider, .. } if !model.is_empty() => {
@@ -1054,7 +1047,7 @@ fn settings(app: &mut PdfCraftApp, ui: &mut Ui, t: &Tokens, st: &mut State) {
 
 fn model_picker(app: &mut PdfCraftApp, ui: &mut Ui, t: &Tokens, st: &State, service: &Service) {
     let mut known: Vec<(String, String)> = match service {
-        Service::Claude => CLAUDE_MODELS.iter().map(|(i, n)| ((*i).to_owned(), (*n).to_owned())).collect(),
+        Service::Claude => CLAUDE_MODELS.iter().map(|(i, n, _)| ((*i).to_owned(), (*n).to_owned())).collect(),
         Service::Other { provider, .. } => {
             preset(provider).map(|p| p.models.iter().map(|(i, n)| ((*i).to_owned(), (*n).to_owned())).collect()).unwrap_or_default()
         }
@@ -1357,7 +1350,9 @@ trailer << /Root 1 0 R >>
             assert_eq!(st.session_usage.requests, 1);
             assert_eq!(st.session_usage.total_input(), 3000);
             assert_eq!(st.session_usage.output_tokens, 500);
-            assert!(st.session_usage.estimated_usd > 0.01);
+            // Sonnet 5.5: $2 per million in, $10 per million out, $0.10 per million cache read.
+            let want = (2000.0 * 2.0 + 500.0 * 10.0 + 1000.0 * 0.10) / 1_000_000.0;
+            assert!((st.session_usage.estimated_usd - want).abs() < 1e-12, "got {}", st.session_usage.estimated_usd);
         }
 
         let local_reply = json!({
@@ -1382,6 +1377,35 @@ trailer << /Root 1 0 R >>
         assert_eq!(format_usd(0.0042), "$0.0042");
         assert_eq!(format_usd(1.246), "$1.25");
         assert_eq!(format_tokens(4500), "4.5k");
+    }
+
+    #[test]
+    fn spend_uses_claude_list_prices_and_leaves_other_services_unpriced() {
+        let turn = TurnUsage { input_tokens: 1_000_000, output_tokens: 100_000, ..TurnUsage::default() };
+        let cost = |service: &Service, model: &str| estimate_cost(service, model, &turn);
+        // Sonnet 5.5: $2 per million in, $10 per million out.
+        assert!((cost(&Service::Claude, "claude-sonnet-5-5").unwrap() - 3.0).abs() < 1e-9);
+        assert!((cost(&Service::Claude, "claude-opus-5-5").unwrap() - 6.0).abs() < 1e-9);
+        assert!((cost(&Service::Claude, "claude-haiku-5-5").unwrap() - 0.15).abs() < 1e-9);
+        assert!((cost(&Service::Claude, "claude-fable-5-2").unwrap() - 12.0).abs() < 1e-9);
+        assert!((cost(&Service::Claude, "").unwrap() - 6.0).abs() < 1e-9, "no pick means Opus 5.5");
+        let cached = TurnUsage { cache_read_tokens: 1_000_000, cache_write_tokens: 1_000_000, ..TurnUsage::default() };
+        assert!((estimate_cost(&Service::Claude, "claude-opus-5-5", &cached).unwrap() - 5.2).abs() < 1e-9);
+        assert_eq!(cost(&Service::Claude, "claude-unknown"), None);
+        let openai = Service::Other { provider: "openai", address: "https://api.openai.com/v1".into(), model: "gpt-5".into() };
+        assert_eq!(cost(&openai, "gpt-5"), None, "no guessed rates");
+        let reported = TurnUsage { reported_usd: Some(0.42), ..turn };
+        assert_eq!(estimate_cost(&openai, "gpt-5", &reported), Some(0.42));
+    }
+
+    #[test]
+    fn claude_requests_ask_for_a_fallback_except_on_haiku() {
+        for (model, fallback) in [("claude-opus-5-5", true), ("claude-haiku-5-5", false)] {
+            let st = State { claude_model: model.into(), ..State::default() };
+            let body = request_body(&st);
+            assert_eq!(body["model"], model);
+            assert_eq!(body.get("fallbacks").is_some(), fallback, "{model}");
+        }
     }
 
     #[test]
