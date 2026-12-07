@@ -364,7 +364,7 @@ fn tesseract_engine_now(configured: Option<&str>) -> Probe {
     };
     if !PROBING.swap(true, std::sync::atomic::Ordering::AcqRel) {
         let configured = configured.map(str::to_string);
-        let started = std::thread::Builder::new().name("pdfcraft-tesseract-probe".into()).spawn(move || {
+        let started = std::thread::Builder::new().name("folio-tesseract-probe".into()).spawn(move || {
             let _ = tesseract_engine(configured.as_deref());
             PROBING.store(false, std::sync::atomic::Ordering::Release);
         });
@@ -414,6 +414,9 @@ fn cache_lookup(slot: Option<&CachedTesseract>, configured: Option<&str>, now: I
 /// session; missing: for [`NEGATIVE_TTL`]), so per-frame UI checks do not search the disk.
 #[cfg(not(target_arch = "wasm32"))]
 fn models_installed_cached() -> bool {
+    if ocrs_loaded() {
+        return true;
+    }
     static MODELS: Mutex<Option<(bool, Instant)>> = Mutex::new(None);
     let mut slot = MODELS.lock().unwrap_or_else(|e| e.into_inner());
     if let Some((found, at)) = *slot

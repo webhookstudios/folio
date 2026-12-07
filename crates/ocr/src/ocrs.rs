@@ -67,8 +67,28 @@ impl Models {
         })
     }
 
-    /// Look for the models: `$FOLIO_MODELS`, then `models/` beside the executable (and
-    /// `Resources/models` in a macOS bundle), then the source tree's `assets/models/`.
+    /// Per-user folder where in-app downloaded models live.
+    pub fn user_data_dir() -> Option<PathBuf> {
+        #[cfg(target_os = "windows")]
+        {
+            return std::env::var_os("LOCALAPPDATA").filter(|v| !v.is_empty()).map(|d| PathBuf::from(d).join("Folio").join("models"));
+        }
+        #[cfg(target_os = "macos")]
+        {
+            return std::env::var_os("HOME").filter(|v| !v.is_empty()).map(|h| PathBuf::from(h).join("Library/Application Support/Folio/models"));
+        }
+        #[cfg(all(not(target_os = "windows"), not(target_os = "macos")))]
+        {
+            if let Some(xdg) = std::env::var_os("XDG_DATA_HOME").filter(|v| !v.is_empty()) {
+                return Some(PathBuf::from(xdg).join("folio").join("models"));
+            }
+            std::env::var_os("HOME").filter(|v| !v.is_empty()).map(|h| PathBuf::from(h).join(".local/share/folio/models"))
+        }
+    }
+
+    /// Look for the models: `$FOLIO_MODELS`, `models/` beside the executable (and
+    /// `Resources/models` in a macOS bundle), the per-user data directory, then the source
+    /// tree's `assets/models/`.
     pub fn find() -> Option<Models> {
         Self::search_dirs().iter().find_map(|d| Self::in_dir(d))
     }
@@ -81,6 +101,9 @@ impl Models {
         }
         if let Some(exe) = std::env::current_exe().ok().and_then(|e| e.parent().map(Path::to_path_buf)) {
             dirs.extend(Self::dirs_beside_exe(&exe));
+        }
+        if let Some(d) = Self::user_data_dir() {
+            dirs.push(d);
         }
         dirs.push(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/models"));
         dirs
@@ -394,7 +417,7 @@ mod tests {
         }
     }
 
-    /// Existing source builds and PDFCRAFT_MODELS overrides retain their complete RTEN pair.
+    /// Existing source builds and FOLIO_MODELS overrides retain their complete RTEN pair.
     #[test]
     fn model_discovery_keeps_legacy_only_installations() {
         let dir = tempfile::tempdir().unwrap();
@@ -406,5 +429,14 @@ mod tests {
             Models::in_dir(dir.path()),
             Some(Models { detection: dir.path().join("text-detection.rten"), recognition: dir.path().join("text-recognition.rten") })
         );
+    }
+
+    #[test]
+    fn user_data_dir_ends_with_folio_models() {
+        if let Some(dir) = Models::user_data_dir() {
+            assert_eq!(dir.file_name().and_then(|n| n.to_str()), Some("models"));
+            let parent = dir.parent().and_then(|p| p.file_name()).and_then(|n| n.to_str());
+            assert!(matches!(parent, Some("folio" | "Folio")), "unexpected parent: {parent:?}");
+        }
     }
 }

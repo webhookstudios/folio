@@ -380,11 +380,14 @@ pub(crate) fn body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens) -> (boo
             });
         });
     keep_asking_while_probing(ui.ctx());
-    // The web build has no model files: it downloads the models the first time they're needed.
+    // The web build downloads models on demand; desktop bundles include them beside the exe, and
+    // can also download them into the user data directory if missing.
     #[cfg(target_arch = "wasm32")]
     let downloading = d.engine != EngineChoice::Tesseract && folio_engine::ocr::engine_unavailable_reason(EngineChoice::Ocrs).is_some();
     #[cfg(not(target_arch = "wasm32"))]
-    let downloading = false;
+    let downloading = d.engine != EngineChoice::Tesseract
+        && folio_engine::ocr::engine_unavailable_reason(EngineChoice::Ocrs).is_some()
+        && matches!(crate::ocr_download::state(), crate::ocr_download::State::Downloading | crate::ocr_download::State::Failed(_));
     #[cfg(target_arch = "wasm32")]
     if downloading {
         match crate::ocr_web::state() {
@@ -409,15 +412,44 @@ pub(crate) fn body(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens) -> (boo
         }
         ui.add_space(6.0);
     }
+    #[cfg(not(target_arch = "wasm32"))]
+    if downloading {
+        match crate::ocr_download::state() {
+            crate::ocr_download::State::Failed(e) => {
+                ui.horizontal_wrapped(|ui| {
+                    let msg = crate::i18n::fmt(tl!("Couldn't download the text recognition models: {e}"), &[("e", &e)]);
+                    ui.label(egui::RichText::new(msg).small().color(t.text_muted));
+                    if widgets::pill_button(ui, tl!("Download models"), false).clicked() {
+                        crate::ocr_download::start(ui.ctx().clone());
+                    }
+                });
+            }
+            crate::ocr_download::State::Downloading => {
+                ui.horizontal(|ui| {
+                    ui.spinner();
+                    ui.label(egui::RichText::new(tl!("Downloading the text recognition models…")).small().color(t.text_muted));
+                });
+            }
+            crate::ocr_download::State::Idle | crate::ocr_download::State::Ready => {}
+        }
+        ui.add_space(6.0);
+    }
     if let Some(why) = folio_engine::ocr::engine_unavailable_reason(d.engine).filter(|_| !downloading) {
         // Said in the interface's language: the built-in engine's missing models get the
         // notice users know; Tesseract's reasons are catalog keys of their own.
         let text = match d.engine {
             folio_engine::ocr::EngineChoice::Tesseract => crate::i18n::t(&why).to_string(),
-            _ => tl!("Text recognition isn't installed: its model files are missing. Reinstall PdfCraft, or set PDFCRAFT_MODELS to the folder that holds them.")
+            _ => tl!("Text recognition models are not installed yet. Download them (~12 MB), or set FOLIO_MODELS to a folder that holds them.")
                 .to_string(),
         };
         ui.label(egui::RichText::new(text).small().color(t.text_muted));
+        #[cfg(not(target_arch = "wasm32"))]
+        if d.engine != EngineChoice::Tesseract {
+            ui.add_space(4.0);
+            if widgets::pill_button(ui, tl!("Download models"), false).clicked() {
+                crate::ocr_download::start(ui.ctx().clone());
+            }
+        }
         ui.add_space(6.0);
     }
     ui.add_space(6.0);
