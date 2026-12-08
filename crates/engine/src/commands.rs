@@ -438,7 +438,6 @@ pub const COMMANDS: &[CommandSpec] = &[
     c("page.properties", "Page properties…", PAGES, None, Modification, "info"),
     c("help.guide", "Folio Help", HELP, None, Nothing, "book-open"),
     c("help.shortcuts", "Keyboard shortcuts", HELP, None, Nothing, "circle-help"),
-    c("help.discord", "Join the ArtCraft Discord", None, None, Nothing, "messages-square"),
     c("help.app_page", "Folio web page", HELP, None, Nothing, "globe"),
     c("help.github", "Folio on GitHub", HELP, None, Nothing, "code-xml"),
     c("help.website", "Webhook Studios", HELP, None, Nothing, "external-link"),

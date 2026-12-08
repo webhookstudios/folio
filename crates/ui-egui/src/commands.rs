@@ -230,7 +230,7 @@ impl PdfCraftApp {
                 }
             }
             link if folio_engine::links::for_command(link).is_some() => {
-                if matches!(link, "help.discord" | "help.github" | "help.app_page" | "help.website") {
+                if matches!(link, "help.github" | "help.app_page" | "help.website") {
                     self.open_url("https://github.com/webhookstudios/folio");
                 } else if let Some(l) = folio_engine::links::for_command(link) {
                     self.open_url(l.url);

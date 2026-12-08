@@ -415,6 +415,7 @@ fn outlined<R>(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
         w.hovered.bg_stroke = Stroke::new(1.0, t.text_muted);
         // A list's text, pad and arrow touch: its gaps would widen it past the column it is given.
         ui.spacing_mut().icon_spacing = 0.0;
+        ui.spacing_mut().interact_size.y = ui.spacing().interact_size.y.max(26.0);
         add(ui)
     })
     .inner

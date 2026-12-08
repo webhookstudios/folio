@@ -550,6 +550,8 @@ fn font_definitions_for_platform(prefer_hans: bool, platform: FontPolicyPlatform
     let proportional = fonts.families.entry(FontFamily::Proportional).or_default();
     proportional.insert(0, "PublicSans".to_owned());
     proportional.insert(1, "Inter".to_owned());
+    // JetBrains Mono supplies U+FFFD (replacement character) for malformed non-UTF-8 PDF metadata.
+    proportional.push("JetBrainsMono".to_owned());
     let mono = fonts.families.entry(FontFamily::Monospace).or_default();
     mono.insert(0, "JetBrainsMono".to_owned());
     // Keep missing Latin/Cyrillic letters in the app's own faces (for example Bulgarian ѝ,

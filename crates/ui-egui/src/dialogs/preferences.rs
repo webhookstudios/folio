@@ -656,7 +656,7 @@ fn card_general(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &Tokens, ctx: &mut 
     ui.add_space(6.0);
 
     #[cfg(not(target_arch = "wasm32"))]
-    ctx.checkbox(ui, &mut app.reopen_last_session, tl!("Reopen the files that were open when PdfCraft last closed"), t);
+    ctx.checkbox(ui, &mut app.reopen_last_session, tl!("Reopen the files that were open when Folio last closed"), t);
     #[cfg(not(target_arch = "wasm32"))]
     ctx.checkbox(ui, &mut app.restore_last_view, tl!("Restore the last view (page, zoom and page display) when a document is opened again"), t);
     #[cfg(not(target_arch = "wasm32"))]
@@ -698,36 +698,38 @@ fn navigation_rail_customization(ui: &mut egui::Ui, app: &mut PdfCraftApp, t: &T
     let ordered = app.side_panels.ordered_rail_panels();
     let mut move_action: Option<(crate::RightPanel, isize)> = None;
     let mut toggle_action: Option<(crate::RightPanel, bool)> = None;
-    egui::Frame::new()
-        .fill(t.field)
-        .stroke(Stroke::new(1.0, t.border))
-        .corner_radius(CornerRadius::same(t.radius))
-        .inner_margin(Margin::symmetric(8, 6))
-        .show(ui, |ui| {
-            let count = ordered.len();
-            for (idx, &panel) in ordered.iter().enumerate() {
-                let Some((_, _, raw_label)) = crate::side_panels::DEFAULT_RAIL_PANELS.iter().find(|(p, ..)| *p == panel) else {
-                    continue;
-                };
-                let shown = !app.side_panels.is_rail_hidden(panel);
-                let mut checked = shown;
-                ui.horizontal(|ui| {
-                    if ctx.checkbox(ui, &mut checked, tl!(raw_label), t).changed() {
-                        toggle_action = Some((panel, !checked));
-                    }
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        let down_tip = tl!("Move down");
-                        let up_tip = tl!("Move up");
-                        if ui.add_enabled_ui(idx + 1 < count, |ui| icons::button(ui, "chevron-down", 22.0, false, down_tip)).inner.clicked() {
-                            move_action = Some((panel, 1));
+    egui::CollapsingHeader::new(tl!("Show and reorder buttons")).default_open(false).show(ui, |ui| {
+        egui::Frame::new()
+            .fill(t.field)
+            .stroke(Stroke::new(1.0, t.border))
+            .corner_radius(CornerRadius::same(t.radius))
+            .inner_margin(Margin::symmetric(8, 6))
+            .show(ui, |ui| {
+                let count = ordered.len();
+                for (idx, &panel) in ordered.iter().enumerate() {
+                    let Some((_, _, raw_label)) = crate::side_panels::DEFAULT_RAIL_PANELS.iter().find(|(p, ..)| *p == panel) else {
+                        continue;
+                    };
+                    let shown = !app.side_panels.is_rail_hidden(panel);
+                    let mut checked = shown;
+                    ui.horizontal(|ui| {
+                        if ctx.checkbox(ui, &mut checked, tl!(raw_label), t).changed() {
+                            toggle_action = Some((panel, !checked));
                         }
-                        if ui.add_enabled_ui(idx > 0, |ui| icons::button(ui, "chevron-up", 22.0, false, up_tip)).inner.clicked() {
-                            move_action = Some((panel, -1));
-                        }
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            let down_tip = tl!("Move down");
+                            let up_tip = tl!("Move up");
+                            if ui.add_enabled_ui(idx + 1 < count, |ui| icons::button(ui, "chevron-down", 22.0, false, down_tip)).inner.clicked() {
+                                move_action = Some((panel, 1));
+                            }
+                            if ui.add_enabled_ui(idx > 0, |ui| icons::button(ui, "chevron-up", 22.0, false, up_tip)).inner.clicked() {
+                                move_action = Some((panel, -1));
+                            }
+                        });
                     });
-                });
-            }
-        });
+                }
+            });
+    });
     if let Some((panel, hidden)) = toggle_action {
         app.side_panels.set_rail_hidden(panel, hidden);
     }

@@ -706,7 +706,7 @@ pub fn community_links(ui: &mut egui::Ui) -> Option<&'static str> {
     let mut clicked = None;
     ui.horizontal_wrapped(|ui| {
         ui.spacing_mut().item_spacing = vec2(8.0, 8.0);
-        for l in folio_engine::links::LINKS.iter().filter(|l| l.command != "help.discord") {
+        for l in folio_engine::links::LINKS.iter() {
             let label = match l.command {
                 "help.github" => "Folio on GitHub",
                 _ => l.label,

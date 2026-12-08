@@ -73,6 +73,9 @@ fn find_again_while_the_field_has_the_keyboard_selects_the_query() {
 
 #[test]
 fn find_again_while_composing_keeps_the_query() {
+    if crate::support::skip_without_glyphs("find_again_while_composing_keeps_the_query", "en", "か") {
+        return;
+    }
     for (field, open) in fields() {
         let mut h = harness();
         open(&mut h);

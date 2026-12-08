@@ -1758,7 +1758,7 @@ fn closing_the_last_active_tab_selects_the_previous_one_then_home() {
         assert!(app.session.get(ids[removed]).is_none());
     }
     assert_eq!(h.state().active, None);
-    h.get_by_label_contains("Welcome to PdfCraft");
+    h.get_by_label_contains("Read, annotate, organize, sign, and protect PDFs.");
 }
 
 #[test]
@@ -1941,8 +1941,9 @@ fn the_drop_line_shows_in_front_of_the_first_tab() {
     let _gpu = crate::gpu();
     let mut h = three_tab_harness();
     let first = h.get_by_role_and_label(Role::Tab, "first.pdf").rect();
-    // Pixels in the strip just left of the first tab that are strongly blue (the accent line).
-    let blue_left_of = |h: &mut Harness<'static, PdfCraftApp>, rect: egui::Rect| {
+    // Pixels in the strip just left of the first tab matching the active Sedge accent line.
+    let accent = folio_ui_egui::theme::Tokens::get(&h.ctx).accent;
+    let accent_left_of = |h: &mut Harness<'static, PdfCraftApp>, rect: egui::Rect| {
         let image = h.render().unwrap();
         let scale = image.width() as f32 / h.ctx.content_rect().width();
         let x0 = ((rect.left() - 3.0) * scale).max(0.0) as u32;
@@ -1952,18 +1953,21 @@ fn the_drop_line_shows_in_front_of_the_first_tab() {
         for y in y0..y1.min(image.height()) {
             for x in x0..x1.min(image.width()) {
                 let p = image.get_pixel(x, y).0;
-                if p[2] > 150 && p[0] < 90 && p[1] < 140 {
+                if (i16::from(p[0]) - i16::from(accent.r())).abs() < 40
+                    && (i16::from(p[1]) - i16::from(accent.g())).abs() < 40
+                    && (i16::from(p[2]) - i16::from(accent.b())).abs() < 40
+                {
                     n += 1;
                 }
             }
         }
         n
     };
-    let before = blue_left_of(&mut h, first);
+    let before = accent_left_of(&mut h, first);
     // last.pdf to the left of the first tab, released not yet.
     let to = first.left_center() - egui::vec2(10.0, 0.0);
     drag_named_tab(&mut h, "last.pdf", to, false);
-    let during = blue_left_of(&mut h, first);
+    let during = accent_left_of(&mut h, first);
     assert!(during > before + 10, "no drop line left of the first tab ({before} -> {during})");
     if let Ok(dir) = std::env::var("PDFCRAFT_TAB_SHOTS") {
         h.render().unwrap().save(format!("{dir}/dragging-to-front.png")).unwrap();
