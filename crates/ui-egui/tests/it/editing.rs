@@ -11632,8 +11632,7 @@ fn edit_paste_from_the_menu_bar_pastes_the_copied_page() {
     support::open_menu(&mut h, "Edit");
     support::menu_row(&h, "Paste").click();
     h.step();
-    assert!(craft_menu::bar::is_open(&h.ctx), "the bar reads as open on the pass after the click");
-    assert!(!support::asked_for_the_clipboard(&h), "Edit ▸ Paste asked while the bar held the keys");
+    assert!(!support::asked_for_the_clipboard(&h), "Edit ▸ Paste waited a pass before requesting the clipboard");
     let mut asked = false;
     for _ in 0..4 {
         h.step();

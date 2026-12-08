@@ -559,7 +559,9 @@ fn language_switch_preserves_document_and_command_ids() {
         assert_eq!(ok(&mut h, &c, "ui.commands", json!({})), commands);
 
         let lang = i18n::Lang::from_code(code).unwrap();
-        // A title without an ASCII letter shows its mnemonic after it ("ファイル(F)").
+        let main_menu = i18n::tr(lang, "Main menu");
+        h.get_by_role_and_label(egui::accesskit::Role::Button, main_menu).click();
+        h.run_steps(2);
         let file = i18n::tr(lang, "File");
         h.get_by(|n| n.role() == egui::accesskit::Role::MenuItem && n.label().is_some_and(|l| l.starts_with(file))).click();
         h.run_steps(2);
@@ -569,7 +571,7 @@ fn language_switch_preserves_document_and_command_ids() {
             n.role() == egui::accesskit::Role::MenuItem && n.label().is_some_and(|l| l.starts_with(open))
         };
         assert!(h.query_all_by(open_row).next().is_some(), "File lists Open… in {code}");
-        ok(&mut h, &c, "ui.key", json!({ "key": "Escape" }));
+        egui::Popup::close_all(&h.ctx);
         h.run_steps(2);
     }
     let error = call(&mut h, &c, "ui.set", json!({ "key": "language", "value": "xx" })).unwrap_err();
@@ -1120,9 +1122,9 @@ fn preferences_menu_and_shortcut_allow_switching_interface_languages() {
     // takes the Mac layout (`Target::current()`), which moves it to the app menu as Settings….
     // Titles and rows carry their mnemonic ("編集(E)", "環境設定(P)…"), so match by the start of
     // the label.
+    let ja = folio_ui_egui::i18n::Lang::from_code("ja").unwrap();
     let (menu, preferences) = if cfg!(target_os = "macos") {
-        let ja = folio_ui_egui::i18n::Lang::from_code("ja").unwrap();
-        ("PdfCraft", folio_ui_egui::i18n::tr(ja, "Settings…").trim_end_matches('…'))
+        ("Folio", folio_ui_egui::i18n::tr(ja, "Settings…").trim_end_matches('…'))
     } else {
         ("編集", "環境設定")
     };
@@ -1131,6 +1133,8 @@ fn preferences_menu_and_shortcut_allow_switching_interface_languages() {
             n.role() == egui::accesskit::Role::MenuItem && n.label().is_some_and(|l| l.starts_with(text))
         }
     };
+    h.get_by_role_and_label(egui::accesskit::Role::Button, folio_ui_egui::i18n::tr(ja, "Main menu")).click();
+    h.run_steps(2);
     h.get_by(menu_row(menu)).click();
     h.run_steps(2);
     h.get_by(menu_row(preferences)).click();

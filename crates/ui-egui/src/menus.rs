@@ -7,9 +7,9 @@
 //! keys, the recent files and the open documents. [`PdfCraftApp::run_menu_command`] runs every
 //! one of them, once per click, whichever bar it came from.
 
-use craft_keymap::{Key, Mods};
+use craft_keymap::{Key, Mods, Platform};
 use craft_menu::{
-    Builtin, Chord, CommandRef, Document, Gate, Item, ItemRole, ItemState, Labeled, LayoutOptions, Menu, MenuBar, MenuRole, Node, Target,
+    Builtin, Chord, CommandRef, Document, Gate, Item, ItemKind, ItemRole, ItemState, LayoutOptions, Menu, MenuBar, MenuRole, Node, Target,
 };
 use folio_engine::catalog::{Availability, TOOL_GROUPS};
 use folio_engine::commands::{self, Shortcut};
@@ -22,11 +22,6 @@ pub(super) mod tab_context;
 
 /// The app's name in the menus the layouts write (About, Hide, Quit).
 pub(crate) const APP_NAME: &str = "Folio";
-
-/// The top bar's width after the menus: the mode tabs, the search box and the buttons.
-const ROW_AFTER_MENUS: f32 = 720.0;
-/// The narrowest the menu bar gets: one "Menu" title.
-const MIN_MENUS_WIDTH: f32 = 80.0;
 
 /// Menu-only commands. The registry's commands keep their own ids.
 pub(crate) const CUT: &str = "edit.cut";
@@ -78,30 +73,6 @@ const PANELS: &[(RightPanel, &str, &str)] = &[
     (RightPanel::Tags, "tags", "Tags"),
     (RightPanel::Search, "search", "Search"),
     (RightPanel::Compare, "compare", "Compare"),
-];
-
-/// The English titles of the menus and submenus, for the bar's mnemonics in languages whose
-/// labels have no ASCII letter.
-const TITLES: &[&str] = &[
-    "File",
-    "Edit",
-    "View",
-    "Pages",
-    "Sign",
-    "Window",
-    "Help",
-    "Open Recent",
-    "Create",
-    "Export",
-    "Protect",
-    "Zoom",
-    "Rotate view",
-    "Page navigation",
-    "Page display",
-    "Side panels",
-    "Display theme",
-    "Tools",
-    "Fill & Sign",
 ];
 
 /// Separator.
@@ -241,24 +212,6 @@ pub(crate) fn chord(s: Shortcut) -> Option<Chord> {
 
 fn extra(id: &str) -> Option<&'static (&'static str, &'static str, Option<Shortcut>)> {
     EXTRA.iter().find(|(e, ..)| *e == id)
-}
-
-/// The English label of an item's command, for the bar's mnemonics.
-fn english_label(command: &CommandRef) -> Option<String> {
-    if let Some(spec) = commands::command(&command.id) {
-        return Some(spec.label.to_owned());
-    }
-    if let Some((_, label, _)) = extra(&command.id) {
-        return Some((*label).to_owned());
-    }
-    FILL.iter().find(|(id, _)| *id == command.id).map(|(_, label)| (*label).to_owned())
-}
-
-fn english(labeled: Labeled<'_>) -> Option<String> {
-    match labeled {
-        Labeled::Command(command) => english_label(command),
-        Labeled::Title(shown) => TITLES.iter().find(|t| tl!(t) == shown).map(|t| (*t).to_owned()),
-    }
 }
 
 fn translate(english: &'static str) -> String {
@@ -596,24 +549,24 @@ impl PdfCraftApp {
         ctx.request_repaint();
     }
 
-    /// The menu bar drawn in the window (Windows, Linux, the web, and macOS when the native one
-    /// couldn't be installed), where the top bar starts. Runs the commands chosen.
-    pub(crate) fn menu_bar_ui(&mut self, ui: &mut egui::Ui) {
+    /// Renders all laid-out top-level menus (`File`, `Edit`, `View`, `Pages`, `Sign`, `Window`, `Help`)
+    /// as nested submenus inside the Sedge `Main menu` popup, and executes any chosen command.
+    pub(crate) fn show_main_menu_submenus(&mut self, ui: &mut egui::Ui) {
         let ctx = ui.ctx().clone();
         let bar = craft_menu::layout(&self.menu_bar(&ctx), Target::current(), &layout_options()).bar;
         let gate = self.menu_gate(&ctx);
-        // The mode tabs, search and buttons follow the bar in the same row: it takes its titles'
-        // width, less when the row is short, where the menus that don't fit move into its "⋯".
-        let fit = (ui.available_width() - ROW_AFTER_MENUS).max(MIN_MENUS_WIDTH);
-        let chosen = craft_menu::MenuBarUi::new(&bar)
-            .gate(gate)
-            .label(&translate)
-            .english(&english)
-            .id(egui::Id::unique("pdfcraft-menu-bar"))
-            .shrink_to_fit(fit)
-            .show(ui);
-        for command in chosen {
-            self.run_menu_command(&ctx, &command);
+        let platform = if crate::commands::mac_shortcuts(&ctx) { Platform::Mac } else { Platform::Linux };
+        let render = MenuRenderCtx { gate: &gate, platform };
+        let mut chosen: Vec<CommandRef> = Vec::new();
+        for menu in &bar.menus {
+            show_submenu_entry(ui, &menu.title, &menu.children, &render, &mut chosen);
+        }
+        for cmd in chosen {
+            match Builtin::of(&cmd) {
+                Some(Builtin::Quit) => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
+                Some(Builtin::Minimize) => ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(true)),
+                _ => self.run_menu_command(&ctx, &cmd),
+            }
         }
     }
 
@@ -654,6 +607,98 @@ impl PdfCraftApp {
     }
 }
 
+/// Shared state passed through nested submenu recursion.
+struct MenuRenderCtx<'a> {
+    gate: &'a Gate,
+    platform: Platform,
+}
+
+/// Renders one submenu entry (a top-level menu in `Main menu` or a nested submenu) with
+/// vertical scrolling for tall menus and `Role::MenuItem` AccessKit metadata.
+fn show_submenu_entry(ui: &mut egui::Ui, label: &str, children: &[Node], render: &MenuRenderCtx<'_>, chosen: &mut Vec<CommandRef>) {
+    let enabled = any_node_enabled(children, render.gate);
+    let max_h = (ui.ctx().content_rect().height() - 24.0).max(120.0);
+    let inner = ui.add_enabled_ui(enabled, |ui| {
+        ui.menu_button(label, |ui| {
+            ui.set_min_width(210.0);
+            egui::ScrollArea::vertical().max_height(max_h).auto_shrink([false, true]).show(ui, |ui| {
+                ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
+                ui.spacing_mut().item_spacing.y = 0.0;
+                render_menu_nodes(ui, children, render, chosen);
+            });
+        })
+    });
+    apply_menu_accesskit(&inner.inner.response, egui::accesskit::Role::MenuItem, label, None, None);
+}
+
+fn render_menu_nodes(ui: &mut egui::Ui, nodes: &[Node], render: &MenuRenderCtx<'_>, chosen: &mut Vec<CommandRef>) {
+    let mut last_was_sep = true;
+    for (i, node) in nodes.iter().enumerate() {
+        match node {
+            Node::Separator => {
+                let more = nodes.get(i + 1..).is_some_and(|rest| rest.iter().any(|n| !matches!(n, Node::Separator)));
+                if !last_was_sep && more {
+                    ui.separator();
+                    last_was_sep = true;
+                }
+            }
+            Node::Submenu { label, children, .. } => {
+                show_submenu_entry(ui, label, children, render, chosen);
+                last_was_sep = false;
+            }
+            Node::Item(item) => {
+                render_menu_item(ui, item, render, chosen);
+                last_was_sep = false;
+            }
+            Node::Standard { .. } => {}
+        }
+    }
+}
+
+fn render_menu_item(ui: &mut egui::Ui, item: &Item, render: &MenuRenderCtx<'_>, chosen: &mut Vec<CommandRef>) {
+    let enabled = item.enabled && render.gate.allows_command(&item.command);
+    let (role, prefix) = match item.kind {
+        ItemKind::Plain => (egui::accesskit::Role::MenuItem, ""),
+        ItemKind::Check(on) => (egui::accesskit::Role::MenuItemCheckBox, if on { "\u{2713} " } else { "    " }),
+        ItemKind::Radio(on) => (egui::accesskit::Role::MenuItemRadio, if on { "\u{25CF} " } else { "    " }),
+    };
+    let text = if prefix.is_empty() { item.label.clone() } else { format!("{prefix}{}", item.label) };
+    let shortcut = item.shortcut.map(|c| c.display(render.platform));
+    let mut button = egui::Button::new(text);
+    if let Some(s) = &shortcut {
+        button = button.shortcut_text(s.as_str());
+    }
+    let resp = ui.add_enabled(enabled, button);
+    apply_menu_accesskit(&resp, role, &item.label, item.kind.checked(), shortcut.as_deref());
+    if resp.clicked() {
+        chosen.push(item.command.clone());
+        ui.close();
+    }
+}
+
+fn apply_menu_accesskit(resp: &egui::Response, role: egui::accesskit::Role, label: &str, checked: Option<bool>, shortcut: Option<&str>) {
+    resp.ctx.accesskit_node_builder(resp.id, |n| {
+        n.set_role(role);
+        n.set_label(label);
+        match checked {
+            Some(true) => n.set_toggled(egui::accesskit::Toggled::True),
+            Some(false) => n.set_toggled(egui::accesskit::Toggled::False),
+            None => n.clear_toggled(),
+        }
+        if let Some(s) = shortcut {
+            n.set_keyboard_shortcut(s);
+        }
+    });
+}
+
+fn any_node_enabled(nodes: &[Node], gate: &Gate) -> bool {
+    nodes.iter().any(|n| match n {
+        Node::Item(it) => it.enabled && gate.allows_command(&it.command),
+        Node::Submenu { children, .. } => any_node_enabled(children, gate),
+        Node::Separator | Node::Standard { .. } => false,
+    })
+}
+
 /// A command's `{"index": n}` parameter.
 fn param_index(command: &CommandRef) -> Option<usize> {
     command.params.get("index").and_then(serde_json::Value::as_u64).and_then(|i| usize::try_from(i).ok())
@@ -670,7 +715,7 @@ mod tests {
     use std::cell::RefCell;
     use std::rc::Rc;
 
-    use craft_menu::{Backend, Dispatch, Event, ItemKind, NativeMenu};
+    use craft_menu::{Backend, Dispatch, Event, NativeMenu};
 
     use super::*;
 

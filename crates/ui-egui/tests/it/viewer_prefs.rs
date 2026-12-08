@@ -59,20 +59,28 @@ fn settle(h: &mut Harness<'static, PdfCraftApp>) {
     h.run_steps(2);
 }
 
-/// Which of the toolbar (the command search), the menu (the menu bar's File menu) and the window
-/// controls (the rail's fit button) are on screen.
-fn shown(h: &Harness<'static, PdfCraftApp>) -> (bool, bool, bool) {
-    (
-        h.query_by_label("Find tools and commands").is_some(),
-        h.query_by(|n| n.role() == egui::accesskit::Role::MenuItem && n.label().as_deref() == Some("File")).is_some(),
-        h.query_by_label("Toggle fit page / fit width").is_some(),
-    )
+/// Which of the toolbar (the command search), the menu (the File submenu inside Main menu) and
+/// the window controls (the rail's fit button) are on screen.
+fn shown(h: &mut Harness<'static, PdfCraftApp>) -> (bool, bool, bool) {
+    let toolbar = h.query_by_label("Find tools and commands").is_some();
+    let window_ui = h.query_by_label("Toggle fit page / fit width").is_some();
+    let menu = if let Some(btn) = h.query_by_role_and_label(egui::accesskit::Role::Button, "Main menu") {
+        btn.click();
+        h.run_steps(2);
+        let has_file = h.query_by(|n| n.role() == egui::accesskit::Role::MenuItem && n.label().as_deref() == Some("File")).is_some();
+        egui::Popup::close_all(&h.ctx);
+        h.run_steps(2);
+        has_file
+    } else {
+        false
+    };
+    (toolbar, menu, window_ui)
 }
 
 #[test]
 fn a_document_that_hides_the_interface_opens_without_it_and_f8_brings_it_back() {
     let mut h = harness(|_| {}, &["", HIDE_ALL]);
-    assert_eq!(shown(&h), (false, false, false), "the toolbar, menu and rail are hidden");
+    assert_eq!(shown(&mut h), (false, false, false), "the toolbar, menu and rail are hidden");
     assert_eq!(h.state().hidden_interface(), HiddenInterface::ALL);
     // The quick-action bar is a toolbar too.
     assert!(h.query_by_label_contains("Hand (H)").is_none());
@@ -81,24 +89,24 @@ fn a_document_that_hides_the_interface_opens_without_it_and_f8_brings_it_back() 
 
     h.key_press(egui::Key::F8);
     h.run_steps(3);
-    assert_eq!(shown(&h), (true, true, true), "F8 shows them");
+    assert_eq!(shown(&mut h), (true, true, true), "F8 shows them");
     h.get_by_label_contains("Hand (H)");
     h.key_press(egui::Key::F8);
     h.run_steps(3);
-    assert_eq!(shown(&h), (false, false, false), "and hides them again");
+    assert_eq!(shown(&mut h), (false, false, false), "and hides them again");
 
     // Another tab, whose document asks for nothing, has the usual interface.
     h.state_mut().active = Some(0);
     h.run_steps(3);
-    assert_eq!(shown(&h), (true, true, true));
+    assert_eq!(shown(&mut h), (true, true, true));
     h.state_mut().active = Some(1);
     h.run_steps(3);
-    assert_eq!(shown(&h), (false, false, false));
+    assert_eq!(shown(&mut h), (false, false, false));
 
     // The command (palette, menus, automation) does what F8 does.
     assert!(h.state_mut().execute("view.toggle_interface"));
     h.run_steps(3);
-    assert_eq!(shown(&h), (true, true, true));
+    assert_eq!(shown(&mut h), (true, true, true));
 }
 
 /// Reloading a file changed on disk keeps the tab's interface: hidden stays hidden, and F8 still
@@ -112,41 +120,41 @@ fn a_reloaded_document_keeps_its_interface() {
         h.run_steps(3);
     };
     reload(&mut h);
-    assert_eq!(shown(&h), (false, true, true), "still hidden after the reload");
+    assert_eq!(shown(&mut h), (false, true, true), "still hidden after the reload");
     h.key_press(egui::Key::F8);
     h.run_steps(3);
-    assert_eq!(shown(&h), (true, true, true));
+    assert_eq!(shown(&mut h), (true, true, true));
     reload(&mut h);
-    assert_eq!(shown(&h), (true, true, true), "still shown after the reload");
+    assert_eq!(shown(&mut h), (true, true, true), "still shown after the reload");
     h.key_press(egui::Key::F8);
     h.run_steps(3);
-    assert_eq!(shown(&h), (false, true, true), "F8 hides only what the document asked for");
+    assert_eq!(shown(&mut h), (false, true, true), "F8 hides only what the document asked for");
 }
 
 #[test]
 fn each_preference_hides_its_own_part() {
     let top = |h: &Harness<'static, PdfCraftApp>| h.state().views[0].viewport_rect().top();
     let mut h = harness(|_| {}, &["/ViewerPreferences << /HideToolbar true >>"]);
-    assert_eq!(shown(&h), (false, true, true), "HideToolbar");
+    assert_eq!(shown(&mut h), (false, true, true), "HideToolbar");
     // Shown and hidden again, F8 hides only what the document asked for.
     h.key_press(egui::Key::F8);
     h.run_steps(3);
-    assert_eq!(shown(&h), (true, true, true));
+    assert_eq!(shown(&mut h), (true, true, true));
     h.key_press(egui::Key::F8);
     h.run_steps(3);
-    assert_eq!(shown(&h), (false, true, true));
-    let h = harness(|_| {}, &["/ViewerPreferences << /HideMenubar true >>"]);
-    assert_eq!(shown(&h), (true, false, true), "HideMenubar");
-    let h = harness(|_| {}, &["/ViewerPreferences << /HideWindowUI true >>"]);
-    assert_eq!(shown(&h), (true, true, false), "HideWindowUI");
+    assert_eq!(shown(&mut h), (false, true, true));
+    let mut h = harness(|_| {}, &["/ViewerPreferences << /HideMenubar true >>"]);
+    assert_eq!(shown(&mut h), (true, false, true), "HideMenubar");
+    let mut h = harness(|_| {}, &["/ViewerPreferences << /HideWindowUI true >>"]);
+    assert_eq!(shown(&mut h), (true, true, false), "HideWindowUI");
     assert!(h.state().hidden_interface().window_ui);
     // False is the default, and is nothing to hide.
-    let h = harness(|_| {}, &["/ViewerPreferences << /HideToolbar false /HideMenubar false /HideWindowUI false >>"]);
-    assert_eq!(shown(&h), (true, true, true));
+    let mut h = harness(|_| {}, &["/ViewerPreferences << /HideToolbar false /HideMenubar false /HideWindowUI false >>"]);
+    assert_eq!(shown(&mut h), (true, true, true));
     let with_bar = top(&h);
     // With both the tools and the menu hidden, the mode bar goes and the document moves up.
-    let h = harness(|_| {}, &["/ViewerPreferences << /HideToolbar true /HideMenubar true >>"]);
-    assert_eq!(shown(&h), (false, false, true));
+    let mut h = harness(|_| {}, &["/ViewerPreferences << /HideToolbar true /HideMenubar true >>"]);
+    assert_eq!(shown(&mut h), (false, false, true));
     assert!(top(&h) < with_bar - 40.0, "{} against {with_bar}", top(&h));
 }
 
@@ -164,22 +172,22 @@ fn hiding_the_window_controls_leaves_the_document_the_whole_width() {
 
 #[test]
 fn the_preference_to_ignore_document_views_keeps_the_interface() {
-    let h = harness(|app| app.always_default_view = true, &[HIDE_ALL]);
-    assert_eq!(shown(&h), (true, true, true));
+    let mut h = harness(|app| app.always_default_view = true, &[HIDE_ALL]);
+    assert_eq!(shown(&mut h), (true, true, true));
     assert_eq!(h.state().hidden_interface(), HiddenInterface::NONE);
 }
 
 #[test]
 fn f8_hides_the_interface_of_any_document_and_shows_it_again() {
     let mut h = harness(|_| {}, &[""]);
-    assert_eq!(shown(&h), (true, true, true));
+    assert_eq!(shown(&mut h), (true, true, true));
     h.key_press(egui::Key::F8);
     h.run_steps(3);
-    assert_eq!(shown(&h), (false, false, false));
+    assert_eq!(shown(&mut h), (false, false, false));
     h.get_by_label_contains("Press F8 to show them");
     h.key_press(egui::Key::F8);
     h.run_steps(3);
-    assert_eq!(shown(&h), (true, true, true));
+    assert_eq!(shown(&mut h), (true, true, true));
 }
 
 #[test]
