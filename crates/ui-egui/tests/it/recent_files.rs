@@ -94,7 +94,7 @@ fn at_zero_home_has_no_recent_section() {
     let h = harness(0, &[]);
     assert!(h.query_by_label("Recent").is_none(), "no heading");
     assert!(h.query_by_label_contains("Files you open in PdfCraft appear here").is_none(), "and no promise of a list");
-    h.get_by_label_contains("PdfCraft works offline");
+    h.get_by_label_contains("Folio works offline");
 }
 
 #[test]
