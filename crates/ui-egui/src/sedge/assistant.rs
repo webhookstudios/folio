@@ -42,7 +42,7 @@ const CLAUDE_MODELS: [(&str, &str, [f64; 4]); 4] = [
     ("claude-fable-5-2", "Claude Fable 5.2", [8.0, 40.0, 0.20, 10.0]),
 ];
 
-const PRESETS: [Preset; 4] = [
+const PRESETS: [Preset; 5] = [
     Preset {
         id: "openai",
         name: "ChatGPT",
@@ -71,6 +71,8 @@ const PRESETS: [Preset; 4] = [
         models: &[("kimi-k3", "Kimi K3"), ("kimi-k2.7-code", "Kimi K2.7 Code")],
     },
     Preset { id: "other", name: "Other", address: "", model: "", key_file: "assistant-key-other", company: "", models: &[] },
+    // A model on this computer, run by Ollama (see `super::local_models`).
+    Preset { id: "local", name: "Local model", address: LOCAL_ADDRESS, model: "", key_file: "assistant-key-local", company: "", models: &[] },
 ];
 
 fn preset(id: &str) -> Option<&'static Preset> {
@@ -116,12 +118,18 @@ impl Service {
         match self {
             Self::Claude => tl!("Claude").to_owned(),
             Self::Other { provider: "other", .. } => tl!("the AI service").to_owned(),
+            Self::Other { provider: "local", .. } => tl!("the model on this computer").to_owned(),
             Self::Other { provider, .. } => preset(provider).map_or("", |p| p.name).to_owned(),
         }
     }
 
     fn custom(&self) -> bool {
         matches!(self, Self::Other { provider: "other", .. })
+    }
+
+    /// The Local model choice: a model on this computer, picked from Ollama's own list.
+    fn local_model(&self) -> bool {
+        matches!(self, Self::Other { provider: "local", .. })
     }
 
     fn local(&self) -> bool {
@@ -143,6 +151,21 @@ How to work:
 - Every approved proposal runs atomically as a single undo step. If the user rejects changes, ask what they want instead and do not re-propose the exact same change.
 - For accessibility questions, call check_accessibility and inspect figure IDs before proposing set_alt_text or auto_tag_text.
 - Keep replies concise, practical, and friendly. Avoid Markdown headings.";
+
+/// What a model on this computer is told as well: it has far less room than a hosted one, and small models tend to
+/// answer in the chat instead of changing the PDF.
+const LOCAL_NOTE: &str = "You run on the user's own computer with limited room for each reply.
+
+Most important: when the user asks you to add, fill in, mark, fix or change anything, do it IN THE PDF with propose_changes. Never only describe the change in your reply. Your reply only says in one sentence what you proposed.
+
+Each step names its action and puts its details under params, with 1-based page numbers. Example of one change that adds a note to page 1: steps [{\"action\": \"add_note\", \"params\": {\"page\": 1, \"text\": \"Check these figures\"}}].
+
+Call tools through the tool interface; never write a tool call out as text. Keep replies short, read only the pages you need, and propose at most five changes at a time.";
+
+/// Text in the interface's language, for the local models module.
+pub(crate) fn local_tr(s: &'static str) -> String {
+    tl!(s).to_owned()
+}
 
 #[derive(Clone)]
 enum Entry {
@@ -405,7 +428,8 @@ fn request_body(st: &State) -> Value {
                 .flatten()
                 .map(|t| json!({"type": "function", "function": {"name": t["name"], "description": t["description"], "parameters": t["input_schema"]}}))
                 .collect();
-            let mut messages = vec![json!({"role": "system", "content": SYSTEM})];
+            let system = if st.service.local_model() { format!("{SYSTEM}\n\n{LOCAL_NOTE}") } else { SYSTEM.to_owned() };
+            let mut messages = vec![json!({"role": "system", "content": system})];
             messages.extend(st.messages.iter().cloned());
             json!({"model": model, "messages": messages, "tools": functions})
         }
@@ -414,6 +438,10 @@ fn request_body(st: &State) -> Value {
 
 #[cfg(not(target_arch = "wasm32"))]
 fn request(service: &Service, api_key: Option<&str>, body: &Value) -> Result<Value, String> {
+    // A model on this computer goes through Ollama's own chat, which takes the room to use.
+    if service.local_model() {
+        return super::local_models::chat(body);
+    }
     let tls = ureq::tls::TlsConfig::builder().root_certs(ureq::tls::RootCerts::PlatformVerifier).build();
     let agent = ureq::Agent::config_builder()
         .tls_config(tls)
@@ -596,7 +624,14 @@ pub(crate) fn tick(app: &mut PdfCraftApp, ctx: &egui::Context) {
     }
     match turn.stop {
         Stop::Refusal => st.log.push(Entry::Note(tl!("The model declined this request.").to_owned())),
-        Stop::TooLong => st.log.push(Entry::Note(tl!("The answer was too long and was cut off.").to_owned())),
+        Stop::TooLong => {
+            let note = if st.service.local_model() {
+                tl!("The answer was too long for this model and was cut off. Ask for less at a time, or choose a bigger model.")
+            } else {
+                tl!("The answer was too long and was cut off.")
+            };
+            st.log.push(Entry::Note(note.to_owned()));
+        }
         Stop::Pause => send(&mut st),
         Stop::Done => {}
         Stop::Tools => dispatch_turn_tools(app, &mut st, turn.calls),
@@ -765,7 +800,13 @@ pub(crate) fn panel_frame(app: &mut PdfCraftApp, ui: &mut Ui) -> bool {
             spending_bar(app, ui, &t);
         },
     );
+    super::local_models::show(ui.ctx(), local_ink(&t), &mut app.assistant_model);
     close
+}
+
+/// The theme's colours for the local models list and window.
+fn local_ink(t: &Tokens) -> super::local_models::Ink {
+    super::local_models::Ink { text: t.text, muted: t.text_muted, accent: t.accent, on_accent: t.accent_text, soft: t.accent_soft, hover: t.hover }
 }
 
 fn draw_header(app: &PdfCraftApp, ui: &mut Ui, t: &Tokens) -> bool {
@@ -779,7 +820,13 @@ fn draw_header(app: &PdfCraftApp, ui: &mut Ui, t: &Tokens) -> bool {
                 ui.add(icons::image("sparkles", 16.0, t.accent));
                 ui.label(RichText::new(tl!("Assistant")).font(theme::semibold(15.5)).color(t.text));
             });
-            ui.label(RichText::new(byline).font(theme::regular(11.5)).color(t.text_muted));
+            if service.local_model() && !app.assistant_model.trim().is_empty() {
+                let name = super::local_models::display_name(&app.assistant_model);
+                let line = crate::i18n::fmt(tl!("Using {model} on this computer"), &[("model", &name)]);
+                super::local_models::marked_label(ui, local_ink(t), &line, 11.5, t.text_muted);
+            } else {
+                ui.label(RichText::new(byline).font(theme::regular(11.5)).color(t.text_muted));
+            }
         });
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             if icons::button(ui, "x", 26.0, false, tl!("Close")).clicked() {
@@ -851,6 +898,7 @@ fn panel_body(app: &mut PdfCraftApp, ui: &mut Ui, t: &Tokens) {
         ui.add_space(6.0);
         ui.horizontal(|ui| {
             ui.add(egui::Spinner::new().size(14.0).color(t.accent));
+            ui.add_space(6.0);
             ui.label(RichText::new(tl!("Working…")).font(theme::regular(12.0)).color(t.text_muted));
         });
     }
@@ -926,6 +974,7 @@ fn draw_log(ui: &mut Ui, t: &Tokens, log: &[Entry]) -> Option<(usize, bool)> {
                                     if widgets::pill_button(ui, tl!("Apply"), true).clicked() {
                                         decision = Some((i, true));
                                     }
+                                    ui.add_space(8.0);
                                     if widgets::pill_button(ui, tl!("Reject"), false).clicked() {
                                         decision = Some((i, false));
                                     }
@@ -957,15 +1006,18 @@ fn draw_composer(ui: &mut Ui, t: &Tokens, st: &mut State, busy: bool) -> Option<
             .corner_radius(CornerRadius::same(t.radius))
             .inner_margin(Margin::symmetric(8, 6))
             .show(ui, |ui| {
-                ui.add(
-                    egui::TextEdit::multiline(&mut st.draft)
-                        .id(egui::Id::unique("sedge.assistant.prompt"))
-                        .hint_text(tl!("Ask the Assistant…"))
-                        .desired_rows(2)
-                        .desired_width(ui.available_width())
-                        .frame(egui::Frame::NONE),
-                )
-                .accessible_name(tl!("Ask the Assistant"));
+                // Grows with the text to about 12 lines, then scrolls.
+                egui::ScrollArea::vertical().id_salt("sedge.assistant.promptScroll").max_height(230.0).show(ui, |ui| {
+                    ui.add(
+                        egui::TextEdit::multiline(&mut st.draft)
+                            .id(egui::Id::unique("sedge.assistant.prompt"))
+                            .hint_text(tl!("Ask the Assistant…"))
+                            .desired_rows(3)
+                            .desired_width(ui.available_width())
+                            .frame(egui::Frame::NONE),
+                    )
+                    .accessible_name(tl!("Ask the Assistant"));
+                });
             });
     });
     ui.add_space(6.0);
@@ -991,7 +1043,14 @@ fn draw_composer(ui: &mut Ui, t: &Tokens, st: &mut State, busy: bool) -> Option<
 
 fn settings(app: &mut PdfCraftApp, ui: &mut Ui, t: &Tokens, st: &mut State) {
     let names: Vec<(&str, String)> = std::iter::once(("claude", "Claude".to_owned()))
-        .chain(PRESETS.iter().map(|p| (p.id, if p.id == "other" { tl!("Other").to_owned() } else { p.name.to_owned() })))
+        .chain(PRESETS.iter().map(|p| {
+            let name = match p.id {
+                "other" => tl!("Other").to_owned(),
+                "local" => tl!("Local model").to_owned(),
+                _ => p.name.to_owned(),
+            };
+            (p.id, name)
+        }))
         .collect();
     let current = if preset(&app.assistant_provider).is_some() { app.assistant_provider.as_str() } else { "claude" };
     let shown = names.iter().find(|(id, _)| *id == current).map(|(_, n)| n.clone()).unwrap_or_default();
@@ -1020,6 +1079,13 @@ fn settings(app: &mut PdfCraftApp, ui: &mut Ui, t: &Tokens, st: &mut State) {
 
     let service = Service::of(app);
     ui.add_space(6.0);
+    if service.local_model() {
+        // No address, key or price: the models on this computer, and a way to download more.
+        super::local_models::picker(ui, local_ink(t), &mut app.assistant_model);
+        ui.add_space(8.0);
+        privacy(ui, t, &service);
+        return;
+    }
     if service.custom() {
         ui.add(
             egui::Label::new(
