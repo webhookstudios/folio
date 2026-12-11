@@ -43,7 +43,7 @@ struct Offer {
     memory: u8,
 }
 
-const OFFERS: [Offer; 5] = [
+const OFFERS: [Offer; 4] = [
     Offer { id: "qwen3.5:4b", name: "Qwen 3.5 · 4B", about: "A good all-rounder for drafting, rewriting and checking.", size: "3.3 GB", memory: 8 },
     Offer {
         id: "llama3.2:latest",
@@ -52,7 +52,6 @@ const OFFERS: [Offer; 5] = [
         size: "2.0 GB",
         memory: 8,
     },
-    Offer { id: "phi4-mini:latest", name: "Phi 4 mini", about: "Very small. Good for quick questions on any computer.", size: "2.5 GB", memory: 8 },
     Offer {
         id: "qwen3:8b", name: "Qwen 3 · 8B", about: "Better writing and longer answers. Slower on older computers.", size: "5.2 GB", memory: 16
     },
@@ -218,6 +217,11 @@ const MOST: u32 = 2_048;
 pub(crate) fn chat(body: &serde_json::Value) -> Result<serde_json::Value, String> {
     use serde_json::{Value, json};
     let model = body["model"].as_str().unwrap_or_default();
+    // A small model can keep retrying the same failing change, or keep going after it is done: it is stopped with a
+    // note instead, and what it already did stays.
+    if let Some(why) = stuck(body["messages"].as_array().map_or(&[][..], Vec::as_slice)) {
+        return Err(why);
+    }
     // The runner wants a tool call's arguments as an object, where chat-completions keeps them as text.
     let messages: Vec<Value> = body["messages"]
         .as_array()
@@ -261,6 +265,9 @@ pub(crate) fn chat(body: &serde_json::Value) -> Result<serde_json::Value, String
     let mut native_calls: Vec<Value> = v["message"]["tool_calls"].as_array().cloned().unwrap_or_default();
     // A small model sometimes writes its tool call out as text: when the reply is nothing but a call to one of the
     // Assistant's tools, it is read as that call.
+    if native_calls.is_empty() && echoes_tools(&content) {
+        return Err(t("This model answered with its list of tools instead of a reply. Try again, or choose another model under AI service and key."));
+    }
     if native_calls.is_empty() {
         let names: Vec<&str> = body["tools"].as_array().into_iter().flatten().filter_map(|t| t["function"]["name"].as_str()).collect();
         if let Some(found) = written_calls(&content, &names) {
@@ -291,7 +298,7 @@ pub(crate) fn chat(body: &serde_json::Value) -> Result<serde_json::Value, String
     } else {
         "stop"
     };
-    let mut message = json!({"role": "assistant", "content": content});
+    let mut message = json!({"role": "assistant", "content": plain(&content)});
     if !calls.is_empty() {
         message["tool_calls"] = json!(calls);
     }
@@ -316,17 +323,95 @@ fn loose_json(text: &str) -> Option<serde_json::Value> {
 /// propose_changes' arguments in the shape the Assistant reads: a change that is a bare step (an action or command
 /// with no steps of its own, as small models sometimes send) is gathered with the other bare steps into one change.
 fn tidy_changes(mut args: serde_json::Value) -> serde_json::Value {
-    use serde_json::{Value, json};
-    let Some(items) = args.get("changes").and_then(Value::as_array).cloned() else { return args };
-    let is_step = |c: &Value| c.get("steps").is_none() && (c.get("action").is_some() || c.get("command").is_some());
-    if !items.iter().any(is_step) {
-        return args;
+    use serde_json::{Map, Value, json};
+    // A single change, not in a list.
+    if args.get("changes").is_some_and(Value::is_object) {
+        args["changes"] = json!([args["changes"].clone()]);
     }
-    let (steps, mut changes): (Vec<Value>, Vec<Value>) = items.into_iter().partition(is_step);
-    let explanation = args.get("summary").and_then(Value::as_str).unwrap_or_default().to_string();
-    changes.insert(0, json!({"explanation": explanation, "steps": steps}));
+    let Some(items) = args.get("changes").and_then(Value::as_array).cloned() else { return args };
+    // A step with its details beside the command instead of under params.
+    let fix_step = |step: Value| -> Value {
+        let Value::Object(map) = step else { return step };
+        let mut out = Map::new();
+        let mut params = map.get("params").and_then(Value::as_object).cloned().unwrap_or_default();
+        for (k, v) in map {
+            match k.as_str() {
+                "command" | "action" => {
+                    out.insert(k, v);
+                }
+                "params" => {}
+                _ => {
+                    params.insert(k, v);
+                }
+            }
+        }
+        out.insert("params".into(), Value::Object(params));
+        Value::Object(out)
+    };
+    let is_step = |c: &Value| c.get("steps").is_none() && (c.get("action").is_some() || c.get("command").is_some());
+    let summary = args.get("summary").and_then(Value::as_str).unwrap_or_default().to_string();
+    let (bare, rest): (Vec<Value>, Vec<Value>) = items.into_iter().partition(is_step);
+    let mut changes: Vec<Value> = rest
+        .into_iter()
+        .map(|mut c| {
+            if c.get("steps").is_some_and(Value::is_object) {
+                c["steps"] = json!([c["steps"].clone()]);
+            }
+            let steps: Vec<Value> = c["steps"].as_array().cloned().unwrap_or_default().into_iter().map(fix_step).collect();
+            c["steps"] = Value::Array(steps);
+            if !c.get("explanation").is_some_and(Value::is_string) {
+                c["explanation"] = json!(summary.clone());
+            }
+            c
+        })
+        .collect();
+    if !bare.is_empty() {
+        changes.insert(0, json!({"explanation": summary.clone(), "steps": bare.into_iter().map(fix_step).collect::<Vec<_>>()}));
+    }
+    if !args.get("summary").is_some_and(Value::is_string) {
+        let first = changes.first().and_then(|c| c["explanation"].as_str()).unwrap_or("Changes").to_string();
+        args["summary"] = json!(first);
+    }
     args["changes"] = Value::Array(changes);
     args
+}
+
+/// Why to stop a model on this computer before asking it again: its last two tool results were errors (it is
+/// retrying something that doesn't work), or it has taken many steps on one question.
+fn stuck(messages: &[serde_json::Value]) -> Option<String> {
+    let since_user: Vec<&serde_json::Value> = messages.iter().rev().take_while(|m| m["role"] != "user").collect();
+    let results: Vec<&str> = since_user.iter().filter(|m| m["role"] == "tool").filter_map(|m| m["content"].as_str()).collect();
+    let failed = |r: &&str| r.starts_with("Error:") || r.contains("\"applied\":false");
+    if results.len() >= 2 && results.iter().take(2).all(failed) {
+        return Some(t("The model on this computer couldn't make a change that works. Try asking in a simpler way, or choose a bigger model."));
+    }
+    let turns = since_user.iter().filter(|m| m["role"] == "assistant").count();
+    (turns >= 10).then(|| t("The model on this computer kept going without finishing. What it already did is kept; ask again to carry on."))
+}
+
+/// Whether a reply is the model's own tool list echoed back (a list of function definitions) rather than an answer.
+fn echoes_tools(text: &str) -> bool {
+    let t = text.trim();
+    let t = t.strip_prefix("```json").or_else(|| t.strip_prefix("```")).map_or(t, |r| r.trim_end().trim_end_matches("```")).trim();
+    let Some(v) = loose_json(t) else { return false };
+    let items = v.as_array().cloned().unwrap_or_else(|| vec![v]);
+    !items.is_empty()
+        && items.iter().all(|i| {
+            let f = if i["function"].is_object() { &i["function"] } else { i };
+            f["name"].is_string() && (f["parameters"]["properties"].is_object() || f["properties"].is_object() || i["type"] == "function")
+        })
+}
+
+/// A reply without Markdown's emphasis and heading marks, which the Assistant shows as plain text.
+fn plain(text: &str) -> String {
+    text.lines()
+        .map(|l| {
+            let l = l.replace("**", "").replace("__", "");
+            let trimmed = l.trim_start();
+            if trimmed.starts_with('#') { trimmed.trim_start_matches('#').trim_start().to_string() } else { l }
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 /// A tool call's arguments with the parts that should be lists or objects (`changes`, `steps`, `params`) read from
@@ -850,6 +935,31 @@ mod tests {
         // One change holding the step, explained by the summary.
         assert_eq!(fixed["changes"].as_array().map(Vec::len), Some(1));
         assert!(fixed["changes"][0]["steps"][0]["params"]["text"].is_string());
+    }
+
+    #[test]
+    fn a_change_missing_pieces_is_filled_in() {
+        let args = serde_json::json!({"changes": {"steps": [{"command": "cell.set", "cell": "A1", "input": "Item"}]}});
+        let fixed = tidy_changes(args);
+        assert!(fixed["summary"].is_string());
+        assert!(fixed["changes"][0]["explanation"].is_string());
+        // The step's details move under params.
+        assert_eq!(fixed["changes"][0]["steps"][0]["params"]["cell"], "A1");
+    }
+
+    #[test]
+    fn two_failures_in_a_row_stop_the_model() {
+        let m = |role: &str, content: &str| serde_json::json!({"role": role, "content": content});
+        let failing = [m("user", "make a table"), m("assistant", ""), m("tool", "Error: bad"), m("assistant", ""), m("tool", "Error: bad")];
+        assert!(stuck(&failing).is_some());
+        let fine = [m("user", "make a table"), m("assistant", ""), m("tool", "Error: bad"), m("assistant", ""), m("tool", "{\"applied\":true}")];
+        assert!(stuck(&fine).is_none());
+    }
+
+    #[test]
+    fn an_echoed_tool_list_is_not_a_reply() {
+        assert!(echoes_tools(r#"[{"type":"function","function":{"name":"list_commands","parameters":{"type":"object","properties":{}}}}]"#));
+        assert!(!echoes_tools("Here is your summary."));
     }
 
     #[test]
