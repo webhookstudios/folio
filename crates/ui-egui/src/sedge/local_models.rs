@@ -217,16 +217,11 @@ const MOST: u32 = 2_048;
 pub(crate) fn chat(body: &serde_json::Value) -> Result<serde_json::Value, String> {
     use serde_json::{Value, json};
     let model = body["model"].as_str().unwrap_or_default();
-    // A small model can keep retrying the same failing change, or keep going after it is done: it is stopped with a
-    // note instead, and what it already did stays.
-    if let Some(why) = stuck(body["messages"].as_array().map_or(&[][..], Vec::as_slice)) {
-        return Err(why);
-    }
+    let history = body["messages"].as_array().map_or(&[][..], Vec::as_slice);
+    let tally = Tally::of(history);
     // The runner wants a tool call's arguments as an object, where chat-completions keeps them as text.
-    let messages: Vec<Value> = body["messages"]
-        .as_array()
-        .into_iter()
-        .flatten()
+    let mut messages: Vec<Value> = history
+        .iter()
         .map(|m| {
             let mut m = m.clone();
             if let Some(calls) = m.get_mut("tool_calls").and_then(Value::as_array_mut) {
@@ -234,78 +229,171 @@ pub(crate) fn chat(body: &serde_json::Value) -> Result<serde_json::Value, String
                     if let Some(text) = c["function"]["arguments"].as_str() {
                         c["function"]["arguments"] = serde_json::from_str(text).unwrap_or_else(|_| json!({}));
                     }
+                    // Earlier proposals in the flat shape the model is offered (see `flat_tools`).
+                    if c["function"]["name"] == "propose_changes" {
+                        c["function"]["arguments"] = flatten(c["function"]["arguments"].clone());
+                    }
                 }
             }
             m
         })
         .collect();
+    let names: Vec<String> =
+        body["tools"].as_array().into_iter().flatten().filter_map(|t| t["function"]["name"].as_str().map(str::to_string)).collect();
+    // A small model works through a big request in parts, by itself: it is told to retry a failing change smaller,
+    // told to carry on after a part is applied, and asked for a summary when it has taken many steps.
+    let mut wrap_up = false;
+    if tally.turns >= MOST_TURNS {
+        wrap_up = true;
+        messages.push(json!({"role": "user", "content": WRAP_UP}));
+    } else if tally.failed_tail {
+        if tally.failures >= MOST_FAILURES {
+            return Err(t("The model on this computer couldn't make a change that works. Try asking in a simpler way, or choose a bigger model."));
+        }
+        messages.push(json!({"role": "user", "content": format!("That change didn't work: {}. {SMALLER}", tally.last_error)}));
+    }
+    let tools = if wrap_up { json!([]) } else { flat_tools(&body["tools"]) };
+    let mut nudged = false;
+    loop {
+        let v = ask_runner(model, &messages, &tools)?;
+        let mut content = v["message"]["content"].as_str().unwrap_or_default().to_string();
+        let mut native_calls: Vec<Value> = v["message"]["tool_calls"].as_array().cloned().unwrap_or_default();
+        if native_calls.is_empty() && echoes_tools(&content) {
+            return Err(t(
+                "This model answered with its list of tools instead of a reply. Try again, or choose another model under AI service and key.",
+            ));
+        }
+        // A small model sometimes writes its tool call out as text: when the reply is nothing but a call to one of
+        // the Assistant's tools, it is read as that call.
+        if native_calls.is_empty() {
+            let known: Vec<&str> = names.iter().map(String::as_str).collect();
+            if let Some(found) = written_calls(&content, &known) {
+                native_calls = found;
+                content.clear();
+            }
+        }
+        // Instead of asking the user whether to go on, or only saying what it will do, the model is told to do it.
+        if native_calls.is_empty() && !wrap_up && !nudged {
+            let nudge = if tally.applied > 0 && tally.applied < MOST_PARTS && !tally.rejected_last && offers_more(&content) {
+                Some(CARRY_ON)
+            } else if tally.applied == 0 && tally.turns < 3 && announces(&content) {
+                Some(DO_IT)
+            } else {
+                None
+            };
+            if let Some(n) = nudge {
+                nudged = true;
+                messages.push(json!({"role": "assistant", "content": content}));
+                messages.push(json!({"role": "user", "content": n}));
+                continue;
+            }
+        }
+        let calls: Vec<Value> = native_calls
+            .iter()
+            .enumerate()
+            .map(|(i, c)| {
+                let mut fixed = unstring(c["function"]["arguments"].clone());
+                if c["function"]["name"] == "propose_changes" {
+                    fixed = tidy_changes(fixed);
+                }
+                json!({
+                    "id": format!("call_{i}"),
+                    "type": "function",
+                    "function": {"name": c["function"]["name"], "arguments": if fixed.is_string() { fixed.clone() } else { json!(fixed.to_string()) }},
+                })
+            })
+            .collect();
+        let finish = if !calls.is_empty() {
+            "tool_calls"
+        } else if v["done_reason"] == "length" {
+            "length"
+        } else {
+            "stop"
+        };
+        let mut message = json!({"role": "assistant", "content": plain(&content)});
+        if !calls.is_empty() {
+            message["tool_calls"] = json!(calls);
+        }
+        return Ok(json!({
+            "choices": [{"index": 0, "message": message, "finish_reason": finish}],
+            "usage": {"prompt_tokens": v["prompt_eval_count"], "completion_tokens": v["eval_count"]},
+        }));
+    }
+}
+
+/// Most steps on one question before the model is asked to stop and sum up.
+const MOST_TURNS: usize = 24;
+/// Most failed changes on one question before the model is stopped.
+const MOST_FAILURES: usize = 10;
+/// Most parts the model is told to carry on through by itself; after that it may ask the user.
+const MOST_PARTS: usize = 8;
+const CARRY_ON: &str = "Yes, carry on with the next part now, the same way, with propose_changes. Don't ask me again until the whole request is done; then sum up what you did in one or two sentences.";
+const DO_IT: &str = "Go ahead and do it now with propose_changes, one small part at a time.";
+const SMALLER: &str = "Try again with a smaller change: just the next part, with a few steps, using only the commands named in your instructions.";
+const WRAP_UP: &str = "Stop here. In one or two sentences, say what you did and what is left to do.";
+
+/// One request to the runner's chat; the answer as the runner gives it, or an error in words the user can act on.
+#[cfg(not(target_arch = "wasm32"))]
+fn ask_runner(model: &str, messages: &[serde_json::Value], tools: &serde_json::Value) -> Result<serde_json::Value, String> {
+    use serde_json::{Value, json};
     let mut native =
-        json!({"model": model, "messages": messages, "tools": body["tools"], "stream": false, "options": {"num_ctx": ROOM, "num_predict": MOST}});
+        json!({"model": model, "messages": messages, "tools": tools, "stream": false, "options": {"num_ctx": ROOM, "num_predict": MOST}});
     // Thinking out loud uses up the room before the answer; models that can, skip it.
     if capabilities(model).iter().any(|c| c == "thinking") {
         native["think"] = json!(false);
     }
-    let sent = agent(Some(600)).post(format!("{RUNNER}/api/chat")).header("content-type", "application/json").send(native.to_string());
-    let mut response =
-        sent.map_err(|_| t("Quill couldn't reach the model on this computer. Make sure Ollama is running, then try again.").to_string())?;
-    let status = response.status().as_u16();
-    let text = response.body_mut().with_config().limit(32 * 1024 * 1024).read_to_string().map_err(|e| e.to_string())?;
-    let v: Value = serde_json::from_str(&text).map_err(|_| t("The model on this computer sent an answer Quill couldn't read.").to_string())?;
-    if status != 200 {
-        let e = v["error"].as_str().unwrap_or_default();
-        return Err(if status == 404 {
-            t("That model isn't on this computer any more. Choose another under AI service and key.").to_string()
-        } else if e.contains("does not support tools") {
-            t("This model can't read or change documents. Choose another under AI service and key.").to_string()
-        } else {
-            fmt(t("The model on this computer couldn't answer: {error}"), &[("error", e)])
-        });
-    }
-    let mut content = v["message"]["content"].as_str().unwrap_or_default().to_string();
-    let mut native_calls: Vec<Value> = v["message"]["tool_calls"].as_array().cloned().unwrap_or_default();
-    // A small model sometimes writes its tool call out as text: when the reply is nothing but a call to one of the
-    // Assistant's tools, it is read as that call.
-    if native_calls.is_empty() && echoes_tools(&content) {
-        return Err(t("This model answered with its list of tools instead of a reply. Try again, or choose another model under AI service and key."));
-    }
-    if native_calls.is_empty() {
-        let names: Vec<&str> = body["tools"].as_array().into_iter().flatten().filter_map(|t| t["function"]["name"].as_str()).collect();
-        if let Some(found) = written_calls(&content, &names) {
-            native_calls = found;
-            content.clear();
+    // The runner answers 500 when it can't read the model's own tool call; asking again usually works.
+    let mut tries = 0;
+    let mut response = loop {
+        let sent = agent(Some(600)).post(format!("{RUNNER}/api/chat")).header("content-type", "application/json").send(native.to_string());
+        match sent {
+            Ok(r) if r.status().as_u16() == 500 && tries < 2 => tries += 1,
+            other => break other,
         }
     }
-    let calls: Vec<Value> = native_calls
-        .iter()
-        .enumerate()
-        .map(|(i, c)| {
-            let mut fixed = unstring(c["function"]["arguments"].clone());
-            if c["function"]["name"] == "propose_changes" {
-                fixed = tidy_changes(fixed);
-            }
-            let args = &fixed;
-            json!({
-                "id": format!("call_{i}"),
-                "type": "function",
-                "function": {"name": c["function"]["name"], "arguments": if args.is_string() { args.clone() } else { json!(args.to_string()) }},
-            })
-        })
-        .collect();
-    let finish = if !calls.is_empty() {
-        "tool_calls"
-    } else if v["done_reason"] == "length" {
-        "length"
-    } else {
-        "stop"
-    };
-    let mut message = json!({"role": "assistant", "content": plain(&content)});
-    if !calls.is_empty() {
-        message["tool_calls"] = json!(calls);
+    .map_err(|_| t("The model on this computer couldn't be reached. Make sure Ollama is running, then try again."))?;
+    let status = response.status().as_u16();
+    let text = response.body_mut().with_config().limit(32 * 1024 * 1024).read_to_string().map_err(|e| e.to_string())?;
+    let v: Value = serde_json::from_str(&text).map_err(|_| t("The model on this computer sent an answer that couldn't be read."))?;
+    if status == 200 {
+        return Ok(v);
     }
-    Ok(json!({
-        "choices": [{"index": 0, "message": message, "finish_reason": finish}],
-        "usage": {"prompt_tokens": v["prompt_eval_count"], "completion_tokens": v["eval_count"]},
-    }))
+    let e = v["error"].as_str().unwrap_or_default();
+    Err(if status == 404 {
+        t("That model isn't on this computer any more. Choose another under AI service and key.")
+    } else if e.contains("does not support tools") {
+        t("This model can't make changes. Choose another under AI service and key.")
+    } else {
+        fmt(t("The model on this computer couldn't answer: {error}"), &[("error", e)])
+    })
+}
+
+/// Whether a reply offers to do more ("Would you like me to continue?") instead of doing it.
+fn offers_more(text: &str) -> bool {
+    let l = text.to_lowercase();
+    [
+        "would you like",
+        "shall i",
+        "should i",
+        "do you want",
+        "want me to",
+        "next, i",
+        "next i",
+        "i'll continue",
+        "continue with",
+        "let me know if",
+        "next step",
+        "next part",
+        "next section",
+    ]
+    .iter()
+    .any(|p| l.contains(p))
+}
+
+/// Whether a reply only says what the model is about to do ("I'll create…", "Let me…") without doing it.
+fn announces(text: &str) -> bool {
+    let l = text.to_lowercase();
+    !l.contains('?') && ["i'll ", "i will ", "let me ", "let's ", "i'm going to ", "i am going to "].iter().any(|p| l.contains(p))
 }
 
 /// `text` read as a JSON list or object, also when a small model wrote it the Python way (single quotes,
@@ -324,6 +412,15 @@ fn loose_json(text: &str) -> Option<serde_json::Value> {
 /// with no steps of its own, as small models sometimes send) is gathered with the other bare steps into one change.
 fn tidy_changes(mut args: serde_json::Value) -> serde_json::Value {
     use serde_json::{Map, Value, json};
+    // The flat shape: a summary and the steps, as one change.
+    if args.get("changes").is_none() && args.get("steps").is_some() {
+        let steps = args.get("steps").cloned().unwrap_or_default();
+        let explanation = args.get("summary").cloned().unwrap_or_else(|| json!(""));
+        args["changes"] = json!([{"explanation": explanation, "steps": steps}]);
+        if let Some(map) = args.as_object_mut() {
+            map.remove("steps");
+        }
+    }
     // A single change, not in a list.
     if args.get("changes").is_some_and(Value::is_object) {
         args["changes"] = json!([args["changes"].clone()]);
@@ -376,17 +473,73 @@ fn tidy_changes(mut args: serde_json::Value) -> serde_json::Value {
     args
 }
 
-/// Why to stop a model on this computer before asking it again: its last two tool results were errors (it is
-/// retrying something that doesn't work), or it has taken many steps on one question.
-fn stuck(messages: &[serde_json::Value]) -> Option<String> {
-    let since_user: Vec<&serde_json::Value> = messages.iter().rev().take_while(|m| m["role"] != "user").collect();
-    let results: Vec<&str> = since_user.iter().filter(|m| m["role"] == "tool").filter_map(|m| m["content"].as_str()).collect();
-    let failed = |r: &&str| r.starts_with("Error:") || r.contains("\"applied\":false");
-    if results.len() >= 2 && results.iter().take(2).all(failed) {
-        return Some(t("The model on this computer couldn't make a change that works. Try asking in a simpler way, or choose a bigger model."));
+/// The tools with propose_changes made flatter for a small model: a summary and one list of steps, instead of
+/// changes that each hold their own steps. Small models often lose a bracket in the deeper shape, which makes the whole
+/// proposal unreadable. `tidy_changes` turns the flat shape back into the one the app reads.
+fn flat_tools(tools: &serde_json::Value) -> serde_json::Value {
+    use serde_json::{Value, json};
+    let list: Vec<Value> = tools
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|tool| {
+            let f = &tool["function"];
+            if f["name"] != "propose_changes" {
+                return tool.clone();
+            }
+            let steps = f["parameters"]["properties"]["changes"]["items"]["properties"]["steps"].clone();
+            let steps = if steps.is_object() { steps } else { json!({"type": "array", "items": {"type": "object"}}) };
+            json!({"type": "function", "function": {
+                "name": "propose_changes",
+                "description": format!("{} Give a one-sentence summary and the steps, in order.", f["description"].as_str().unwrap_or_default()),
+                "parameters": {"type": "object", "required": ["summary", "steps"], "properties": {
+                    "summary": {"type": "string", "description": "One sentence on what the changes do."},
+                    "steps": steps,
+                }},
+            }})
+        })
+        .collect();
+    Value::Array(list)
+}
+
+/// A proposal in the flat shape: its summary and all its steps in one list.
+fn flatten(args: serde_json::Value) -> serde_json::Value {
+    use serde_json::{Value, json};
+    let Some(changes) = args.get("changes").and_then(Value::as_array) else { return args };
+    let steps: Vec<Value> = changes.iter().flat_map(|c| c["steps"].as_array().cloned().unwrap_or_default()).collect();
+    json!({"summary": args["summary"].clone(), "steps": steps})
+}
+
+/// Where the model stands on the user's latest question: its steps since, the parts applied, its failed changes, and
+/// whether the last result failed or was a rejection.
+#[derive(Debug, Default)]
+struct Tally {
+    turns: usize,
+    applied: usize,
+    failures: usize,
+    failed_tail: bool,
+    rejected_last: bool,
+    last_error: String,
+}
+
+impl Tally {
+    fn of(messages: &[serde_json::Value]) -> Self {
+        // Newest first, back to the user's latest message.
+        let since: Vec<&serde_json::Value> = messages.iter().rev().take_while(|m| m["role"] != "user").collect();
+        let results: Vec<&str> = since.iter().filter(|m| m["role"] == "tool").filter_map(|m| m["content"].as_str()).collect();
+        let failed = |r: &str| r.starts_with("Error:") || r.contains("\"applied\":false");
+        Tally {
+            turns: since.iter().filter(|m| m["role"] == "assistant").count(),
+            applied: results.iter().filter(|r| r.contains("\"applied\":true")).count(),
+            failures: results.iter().filter(|r| failed(r)).count(),
+            failed_tail: results.first().is_some_and(|r| failed(r)),
+            rejected_last: results.first().is_some_and(|r| r.contains("rejected")),
+            last_error: results
+                .iter()
+                .find(|r| failed(r))
+                .map_or_else(String::new, |r| r.trim_start_matches("Error:").trim().chars().take(300).collect()),
+        }
     }
-    let turns = since_user.iter().filter(|m| m["role"] == "assistant").count();
-    (turns >= 10).then(|| t("The model on this computer kept going without finishing. What it already did is kept; ask again to carry on."))
 }
 
 /// Whether a reply is the model's own tool list echoed back (a list of function definitions) rather than an answer.
@@ -762,6 +915,9 @@ pub(crate) fn show(ctx: &egui::Context, ink: Ink, model: &mut String) {
         .collapsible(false)
         .resizable(false)
         .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
+        // On a small screen the whole window scrolls, so nothing is cut off.
+        .max_height(ctx.content_rect().height() - 48.0)
+        .vscroll(true)
         .open(&mut open)
         .show(ctx, |ui| {
             ui.set_width(560.0);
@@ -789,7 +945,7 @@ pub(crate) fn show(ctx: &egui::Context, ink: Ink, model: &mut String) {
             let mut drop_it: Option<String> = None;
             let mut stop_it: Option<String> = None;
             let can = matches!(st.installed, Some(Ok(_)));
-            egui::ScrollArea::vertical().max_height(ctx.content_rect().height() * 0.45).auto_shrink([false, true]).show(ui, |ui| {
+            {
                 for o in &OFFERS {
                     ui.separator();
                     ui.horizontal(|ui| {
@@ -838,7 +994,7 @@ pub(crate) fn show(ctx: &egui::Context, ink: Ink, model: &mut String) {
                         });
                     });
                 }
-            });
+            }
             ui.separator();
             // A model the list doesn't offer, by its name in the runner's library.
             ui.add_space(4.0);
@@ -948,12 +1104,34 @@ mod tests {
     }
 
     #[test]
-    fn two_failures_in_a_row_stop_the_model() {
+    fn the_tally_sees_failures_parts_and_rejections() {
         let m = |role: &str, content: &str| serde_json::json!({"role": role, "content": content});
-        let failing = [m("user", "make a table"), m("assistant", ""), m("tool", "Error: bad"), m("assistant", ""), m("tool", "Error: bad")];
-        assert!(stuck(&failing).is_some());
-        let fine = [m("user", "make a table"), m("assistant", ""), m("tool", "Error: bad"), m("assistant", ""), m("tool", "{\"applied\":true}")];
-        assert!(stuck(&fine).is_none());
+        let failing = [m("user", "make a table"), m("assistant", ""), m("tool", "Error: bad")];
+        assert!(Tally::of(&failing).failed_tail);
+        let going = [m("user", "make a table"), m("assistant", ""), m("tool", "Error: bad"), m("assistant", ""), m("tool", "{\"applied\":true}")];
+        let t = Tally::of(&going);
+        assert!(!t.failed_tail && t.applied > 0);
+        // Only what came after the user's latest message counts.
+        let earlier = [m("tool", "Error: old"), m("tool", "Error: old"), m("user", "again")];
+        assert!(!Tally::of(&earlier).failed_tail);
+    }
+
+    #[test]
+    fn a_flat_proposal_becomes_one_change() {
+        let args = serde_json::json!({"summary": "Add headers", "steps": [{"command": "cell.set", "params": {"cell": "A1", "input": "Item"}}]});
+        let fixed = tidy_changes(args);
+        assert_eq!(fixed["changes"].as_array().map(Vec::len), Some(1));
+        assert!(fixed["changes"][0]["steps"].is_array() && fixed.get("steps").is_none());
+        // And back: the history the model sees uses the flat shape.
+        assert!(flatten(fixed)["steps"].is_array());
+    }
+
+    #[test]
+    fn offers_and_announcements_are_told_apart() {
+        assert!(offers_more("Done. Would you like me to continue adding the income section next?"));
+        assert!(!offers_more("I added the title and the income table."));
+        assert!(announces("I'll create a simple personal budget template for you."));
+        assert!(!announces("Shall I add a chart?"));
     }
 
     #[test]

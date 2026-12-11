@@ -160,7 +160,7 @@ Most important: when the user asks you to add, fill in, mark, fix or change anyt
 
 Each step names its action and puts its details under params, with 1-based page numbers. Example of one change that adds a note to page 1: steps [{\"action\": \"add_note\", \"params\": {\"page\": 1, \"text\": \"Check these figures\"}}].
 
-Call tools through the tool interface; never write a tool call out as text. Keep replies short, read only the pages you need, and propose at most five changes at a time.";
+Call tools through the tool interface; never write a tool call out as text. Keep replies short, read only the pages you need, and work in small parts: propose one part at a time with a few steps, and after it is applied carry straight on with the next part without asking. When the whole request is done, sum up what you did in one or two sentences.";
 
 /// Text in the interface's language, for the local models module.
 pub(crate) fn local_tr(s: &'static str) -> String {
