@@ -33,8 +33,8 @@ fn fmt(template: impl Into<String>, args: &[(&str, &str)]) -> String {
 const RUNNER: &str = "http://localhost:11434";
 
 /// A model offered in the download window: its name in the runner, the name shown, what it is good for, about how big
-/// the download is, and how much memory a computer wants for it. All of them can call the Assistant's tools, so they
-/// can read and change the document, not only answer.
+/// the download is, and how much memory a computer wants for it. Only models that tested well with the Assistant are
+/// offered (one for 8 GB computers), and only these are listed in its settings: others give a poor experience.
 struct Offer {
     id: &'static str,
     name: &'static str,
@@ -43,22 +43,25 @@ struct Offer {
     memory: u8,
 }
 
-const OFFERS: [Offer; 4] = [
-    Offer { id: "qwen3.5:4b", name: "Qwen 3.5 · 4B", about: "A good all-rounder for drafting, rewriting and checking.", size: "3.3 GB", memory: 8 },
+const OFFERS: [Offer; 3] = [
     Offer {
-        id: "llama3.2:latest",
-        name: "Llama 3.2 · 3B",
-        about: "Small and quick. Fine for short rewrites and summaries.",
-        size: "2.0 GB",
+        id: "qwen3.5:4b",
+        name: "Qwen 3.5 · 4B",
+        about: "Works on computers with 8 GB of memory. Fine for short drafts and simple changes.",
+        size: "3.3 GB",
         memory: 8,
     },
     Offer {
-        id: "qwen3:8b", name: "Qwen 3 · 8B", about: "Better writing and longer answers. Slower on older computers.", size: "5.2 GB", memory: 16
+        id: "qwen3:8b",
+        name: "Qwen 3 · 8B",
+        about: "Better writing and more reliable changes. The best choice for most computers with 16 GB of memory.",
+        size: "5.2 GB",
+        memory: 16,
     },
     Offer {
         id: "qwen3:14b",
         name: "Qwen 3 · 14B",
-        about: "The best writing of these, for computers with plenty of memory.",
+        about: "The best results of these, for computers with 32 GB of memory. Slower.",
         size: "9.3 GB",
         memory: 32,
     },
@@ -112,8 +115,6 @@ struct State {
     /// A model being removed, and a message to show under the list.
     removing: Option<String>,
     note: Option<String>,
-    /// The name typed for a model the window doesn't offer.
-    typed: String,
     window: bool,
 }
 
@@ -204,11 +205,11 @@ fn capabilities(id: &str) -> Vec<String> {
 
 /// How much text the model holds at once (prompt and reply together). The runner's own default is small, and the
 /// Assistant's instructions, tools and a document fill it before the model can answer, so it asks for more.
-const ROOM: u32 = 16_384;
+const ROOM: u32 = 20_480;
 
 /// The longest reply a model on this computer may write. A small model can otherwise repeat itself until the room
 /// is full, which takes minutes; this is plenty for a short answer or a batch of proposed changes.
-const MOST: u32 = 2_048;
+const MOST: u32 = 6_144;
 
 /// One Assistant request to a model on this computer, through the runner's own chat (which, unlike its
 /// chat-completions address, takes the room to use and can turn off thinking out loud). `body` is a chat-completions
@@ -253,7 +254,17 @@ pub(crate) fn chat(body: &serde_json::Value) -> Result<serde_json::Value, String
         messages.push(json!({"role": "user", "content": format!("That change didn't work: {}. {SMALLER}", tally.last_error)}));
     }
     let tools = if wrap_up { json!([]) } else { flat_tools(&body["tools"]) };
-    let mut nudged = false;
+    let mut nudges = 0;
+    // The latest proposal already made, to catch the same one sent again.
+    let last_proposal = history.iter().rev().take_while(|m| m["role"] != "user").find_map(|m| {
+        m["tool_calls"].as_array()?.iter().find(|c| c["function"]["name"] == "propose_changes").map(|c| {
+            let args = c["function"]["arguments"]
+                .as_str()
+                .and_then(|t| serde_json::from_str::<Value>(t).ok())
+                .unwrap_or_else(|| c["function"]["arguments"].clone());
+            proposal_key(&flatten(args))
+        })
+    });
     loop {
         let v = ask_runner(model, &messages, &tools)?;
         let mut content = v["message"]["content"].as_str().unwrap_or_default().to_string();
@@ -272,8 +283,39 @@ pub(crate) fn chat(body: &serde_json::Value) -> Result<serde_json::Value, String
                 content.clear();
             }
         }
+        // A model that thinks and then answers nothing is told to carry on; the app would otherwise just stop.
+        if native_calls.is_empty() && content.trim().is_empty() {
+            if nudges >= 3 {
+                return Err(t("The model on this computer didn't answer. Try again, or choose another model."));
+            }
+            nudges += 1;
+            messages.push(json!({"role": "user", "content": if wrap_up { WRAP_UP } else { NO_ANSWER }}));
+            continue;
+        }
+        // The same proposal as the one just made is not shown again: the model is told it is in place.
+        let repeat = native_calls.iter().find(|c| c["function"]["name"] == "propose_changes").is_some_and(|c| {
+            let args = tidy_changes(unstring(c["function"]["arguments"].clone()));
+            last_proposal.as_deref() == Some(proposal_key(&flatten(args)).as_str())
+        });
+        // A proposal with no steps changes nothing: the model is told so.
+        let empty = native_calls.iter().find(|c| c["function"]["name"] == "propose_changes").is_some_and(|c| {
+            let args = tidy_changes(unstring(c["function"]["arguments"].clone()));
+            flatten(args)["steps"].as_array().is_none_or(Vec::is_empty)
+        });
+        if empty && nudges < 3 {
+            nudges += 1;
+            messages.push(json!({"role": "assistant", "content": content, "tool_calls": native_calls}));
+            messages.push(json!({"role": "tool", "content": NO_STEPS}));
+            continue;
+        }
+        if repeat && nudges < 2 {
+            nudges += 1;
+            messages.push(json!({"role": "assistant", "content": content, "tool_calls": native_calls}));
+            messages.push(json!({"role": "tool", "content": ALREADY_DONE}));
+            continue;
+        }
         // Instead of asking the user whether to go on, or only saying what it will do, the model is told to do it.
-        if native_calls.is_empty() && !wrap_up && !nudged {
+        if native_calls.is_empty() && !wrap_up && nudges == 0 {
             let nudge = if tally.applied > 0 && tally.applied < MOST_PARTS && !tally.rejected_last && offers_more(&content) {
                 Some(CARRY_ON)
             } else if tally.applied == 0 && tally.turns < 3 && announces(&content) {
@@ -282,7 +324,7 @@ pub(crate) fn chat(body: &serde_json::Value) -> Result<serde_json::Value, String
                 None
             };
             if let Some(n) = nudge {
-                nudged = true;
+                nudges += 1;
                 messages.push(json!({"role": "assistant", "content": content}));
                 messages.push(json!({"role": "user", "content": n}));
                 continue;
@@ -327,9 +369,14 @@ const MOST_TURNS: usize = 24;
 const MOST_FAILURES: usize = 10;
 /// Most parts the model is told to carry on through by itself; after that it may ask the user.
 const MOST_PARTS: usize = 8;
-const CARRY_ON: &str = "Yes, carry on with the next part now, the same way, with propose_changes. Don't ask me again until the whole request is done; then sum up what you did in one or two sentences.";
+const CARRY_ON: &str = "If anything I asked for is still missing, carry on with it now, the same way, with propose_changes, without asking me. If everything I asked for is done, don't add extras: just sum up what you did in one or two sentences.";
 const DO_IT: &str = "Go ahead and do it now with propose_changes, one small part at a time.";
 const SMALLER: &str = "Try again with a smaller change: just the next part, with a few steps, using only the commands named in your instructions.";
+const NO_ANSWER: &str =
+    "You didn't answer. Carry on: do the next part with propose_changes, or if everything is done, sum up in one or two sentences.";
+const NO_STEPS: &str = "Error: that proposal had no steps, so it would change nothing. Propose the next part again with its steps listed.";
+const ALREADY_DONE: &str =
+    "That change is already in place; don't make it again. Go on with the next part, or if everything is done, sum up in one or two sentences.";
 const WRAP_UP: &str = "Stop here. In one or two sentences, say what you did and what is left to do.";
 
 /// One request to the runner's chat; the answer as the runner gives it, or an error in words the user can act on.
@@ -338,7 +385,8 @@ fn ask_runner(model: &str, messages: &[serde_json::Value], tools: &serde_json::V
     use serde_json::{Value, json};
     let mut native =
         json!({"model": model, "messages": messages, "tools": tools, "stream": false, "options": {"num_ctx": ROOM, "num_predict": MOST}});
-    // Thinking out loud uses up the room before the answer; models that can, skip it.
+    // Thinking out loud first made small models answer with nothing far more often in testing, and took minutes;
+    // models that can think are asked not to.
     if capabilities(model).iter().any(|c| c == "thinking") {
         native["think"] = json!(false);
     }
@@ -500,6 +548,12 @@ fn flat_tools(tools: &serde_json::Value) -> serde_json::Value {
         })
         .collect();
     Value::Array(list)
+}
+
+/// What makes two proposals the same: their summary (ignoring case and spacing) or their steps.
+fn proposal_key(flat: &serde_json::Value) -> String {
+    let summary = flat["summary"].as_str().unwrap_or_default().split_whitespace().collect::<Vec<_>>().join(" ").to_lowercase();
+    if summary.is_empty() { flat["steps"].to_string() } else { summary }
 }
 
 /// A proposal in the flat shape: its summary and all its steps in one list.
@@ -848,7 +902,7 @@ pub(crate) fn picker(ui: &mut Ui, ink: Ink, model: &mut String) {
             return;
         }
         Some(Ok(all)) => {
-            let models: Vec<Installed> = all.into_iter().filter(|m| m.tools).collect();
+            let models: Vec<Installed> = all.into_iter().filter(|m| m.tools && OFFERS.iter().any(|o| o.id == full(&m.id))).collect();
             if models.is_empty() {
                 ui.add(egui::Label::new(RichText::new(t("No models yet. Download one to start.")).size(12.0).color(ink.muted)).wrap());
             } else if model.trim().is_empty() || !models.iter().any(|m| full(&m.id) == full(model)) {
@@ -932,7 +986,7 @@ pub(crate) fn show(ctx: &egui::Context, ink: Ink, model: &mut String) {
                 .wrap(),
             );
             ui.add_space(8.0);
-            let Ok(mut st) = state.lock() else { return };
+            let Ok(st) = state.lock() else { return };
             let have: Vec<String> = match &st.installed {
                 Some(Ok(models)) => models.iter().map(|m| full(&m.id)).collect(),
                 _ => Vec::new(),
@@ -996,28 +1050,6 @@ pub(crate) fn show(ctx: &egui::Context, ink: Ink, model: &mut String) {
                 }
             }
             ui.separator();
-            // A model the list doesn't offer, by its name in the runner's library.
-            ui.add_space(4.0);
-            ui.label(RichText::new(t("Another model, by its name in the Ollama library")).size(12.0).color(ink.muted));
-            let mut typed = std::mem::take(&mut st.typed);
-            ui.horizontal(|ui| {
-                ui.add(egui::TextEdit::singleline(&mut typed).hint_text("mistral-small3.2").desired_width(260.0));
-                if button(ui, ink, &t("Download"), false, !typed.trim().is_empty() && can).clicked() {
-                    start = Some(typed.trim().to_string());
-                }
-            });
-            if !typed.trim().is_empty()
-                && let Some(d) = st.downloads.get(&full(typed.trim()))
-            {
-                let line = match (&d.ended, d.fraction()) {
-                    (Some(Ok(())), _) => t("Downloaded. If it can't use the Assistant's tools, it won't be listed."),
-                    (Some(Err(e)), _) => e.clone(),
-                    (None, Some(f)) => fmt(t("Downloading · {percent}%"), &[("percent", &format!("{:.0}", f * 100.0))]),
-                    (None, None) => d.status.clone(),
-                };
-                ui.label(RichText::new(line).size(11.5).color(ink.muted));
-            }
-            st.typed = typed;
             if let Some(n) = &st.note {
                 ui.label(RichText::new(n.clone()).size(11.5).color(ink.muted));
             }
@@ -1124,6 +1156,15 @@ mod tests {
         assert!(fixed["changes"][0]["steps"].is_array() && fixed.get("steps").is_none());
         // And back: the history the model sees uses the flat shape.
         assert!(flatten(fixed)["steps"].is_array());
+    }
+
+    #[test]
+    fn the_same_proposal_sent_again_is_recognised() {
+        let a = serde_json::json!({"summary": "Update the fourth slide's title", "steps": [{"command": "text.set"}]});
+        let b = serde_json::json!({"summary": "update the  fourth slide's title", "steps": [{"command": "text.set", "params": {}}]});
+        let c = serde_json::json!({"summary": "Update the fifth slide's title", "steps": []});
+        assert_eq!(proposal_key(&a), proposal_key(&b));
+        assert_ne!(proposal_key(&a), proposal_key(&c));
     }
 
     #[test]
