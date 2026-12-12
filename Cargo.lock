@@ -2854,7 +2854,7 @@ checksum = "77ce24cb58228fbb8aa041425bb1050850ac19177686ea6e0f41a70416f56fdb"
 
 [[package]]
 name = "folio"
-version = "0.21.1"
+version = "1.0.0"
 dependencies = [
  "chrono",
  "craft-update",
@@ -2879,7 +2879,7 @@ dependencies = [
 
 [[package]]
 name = "folio-a11y"
-version = "0.21.1"
+version = "1.0.0"
 dependencies = [
  "folio-content",
  "folio-cos",
@@ -2890,7 +2890,7 @@ dependencies = [
 
 [[package]]
 name = "folio-annot"
-version = "0.21.1"
+version = "1.0.0"
 dependencies = [
  "folio-cos",
  "folio-fonts",
@@ -2903,7 +2903,7 @@ dependencies = [
 
 [[package]]
 name = "folio-audit"
-version = "0.21.1"
+version = "1.0.0"
 dependencies = [
  "folio-content",
  "folio-cos",
@@ -2914,7 +2914,7 @@ dependencies = [
 
 [[package]]
 name = "folio-automation"
-version = "0.21.1"
+version = "1.0.0"
 dependencies = [
  "base64 0.23.1",
  "craft-cms 0.1.0 (git+https://github.com/webhookstudios/craft-libs?rev=e2dc681a3)",
@@ -2942,7 +2942,7 @@ dependencies = [
 
 [[package]]
 name = "folio-cli"
-version = "0.21.1"
+version = "1.0.0"
 dependencies = [
  "base64 0.23.1",
  "craft-image-codecs",
@@ -2960,11 +2960,11 @@ dependencies = [
 
 [[package]]
 name = "folio-compare"
-version = "0.21.1"
+version = "1.0.0"
 
 [[package]]
 name = "folio-content"
-version = "0.21.1"
+version = "1.0.0"
 dependencies = [
  "craft-pdf",
  "hayro-syntax",
@@ -2972,7 +2972,7 @@ dependencies = [
 
 [[package]]
 name = "folio-cos"
-version = "0.21.1"
+version = "1.0.0"
 dependencies = [
  "craft-pdf",
  "folio-crypt",
@@ -2986,7 +2986,7 @@ dependencies = [
 
 [[package]]
 name = "folio-create"
-version = "0.21.1"
+version = "1.0.0"
 dependencies = [
  "craft-image-codecs",
  "craft-jpeg 0.1.0 (git+https://github.com/webhookstudios/craft-libs?rev=e2dc681a3)",
@@ -3006,7 +3006,7 @@ dependencies = [
 
 [[package]]
 name = "folio-crypt"
-version = "0.21.1"
+version = "1.0.0"
 dependencies = [
  "craft-pdf",
  "proptest",
@@ -3014,7 +3014,7 @@ dependencies = [
 
 [[package]]
 name = "folio-edit"
-version = "0.21.1"
+version = "1.0.0"
 dependencies = [
  "folio-annot",
  "folio-content",
@@ -3033,7 +3033,7 @@ dependencies = [
 
 [[package]]
 name = "folio-engine"
-version = "0.21.1"
+version = "1.0.0"
 dependencies = [
  "chrono",
  "craft-cms 0.1.0 (git+https://github.com/webhookstudios/craft-libs?rev=e2dc681a3)",
@@ -3079,7 +3079,7 @@ dependencies = [
 
 [[package]]
 name = "folio-export"
-version = "0.21.1"
+version = "1.0.0"
 dependencies = [
  "craft-docx",
  "craft-html 0.1.0 (git+https://github.com/webhookstudios/craft-libs?rev=1546550b0d4b79b8156a1fefaac8b3b317a4aee0)",
@@ -3096,7 +3096,7 @@ dependencies = [
 
 [[package]]
 name = "folio-filters"
-version = "0.21.1"
+version = "1.0.0"
 dependencies = [
  "craft-pdf",
  "proptest",
@@ -3105,7 +3105,7 @@ dependencies = [
 
 [[package]]
 name = "folio-fonts"
-version = "0.21.1"
+version = "1.0.0"
 dependencies = [
  "craft-pdf",
  "folio-cos",
@@ -3116,7 +3116,7 @@ dependencies = [
 
 [[package]]
 name = "folio-forms"
-version = "0.21.1"
+version = "1.0.0"
 dependencies = [
  "folio-content",
  "folio-cos",
@@ -3129,11 +3129,11 @@ dependencies = [
 
 [[package]]
 name = "folio-geom"
-version = "0.21.1"
+version = "1.0.0"
 
 [[package]]
 name = "folio-js"
-version = "0.21.1"
+version = "1.0.0"
 dependencies = [
  "boa_engine",
  "chrono",
@@ -3141,7 +3141,7 @@ dependencies = [
 
 [[package]]
 name = "folio-measure"
-version = "0.21.1"
+version = "1.0.0"
 dependencies = [
  "folio-annot",
  "folio-content",
@@ -3154,14 +3154,14 @@ dependencies = [
 
 [[package]]
 name = "folio-model"
-version = "0.21.1"
+version = "1.0.0"
 dependencies = [
  "folio-cos",
 ]
 
 [[package]]
 name = "folio-ocr"
-version = "0.21.1"
+version = "1.0.0"
 dependencies = [
  "craft-image-codecs",
  "folio-fonts",
@@ -3176,7 +3176,7 @@ dependencies = [
 
 [[package]]
 name = "folio-ocr-worker"
-version = "0.21.1"
+version = "1.0.0"
 dependencies = [
  "folio-ocr",
  "js-sys",
@@ -3186,7 +3186,7 @@ dependencies = [
 
 [[package]]
 name = "folio-optimize"
-version = "0.21.1"
+version = "1.0.0"
 dependencies = [
  "craft-image-codecs",
  "craft-jpeg 0.1.0 (git+https://github.com/webhookstudios/craft-libs?rev=e2dc681a3)",
@@ -3204,11 +3204,11 @@ dependencies = [
 
 [[package]]
 name = "folio-oracle"
-version = "0.21.1"
+version = "1.0.0"
 
 [[package]]
 name = "folio-organize"
-version = "0.21.1"
+version = "1.0.0"
 dependencies = [
  "folio-content",
  "folio-cos",
@@ -3219,7 +3219,7 @@ dependencies = [
 
 [[package]]
 name = "folio-platform"
-version = "0.21.1"
+version = "1.0.0"
 dependencies = [
  "async-channel",
  "futures-lite",
@@ -3230,7 +3230,7 @@ dependencies = [
 
 [[package]]
 name = "folio-prc-render"
-version = "0.21.1"
+version = "1.0.0"
 dependencies = [
  "craft-prc",
  "flate2",
@@ -3239,7 +3239,7 @@ dependencies = [
 
 [[package]]
 name = "folio-preflight"
-version = "0.21.1"
+version = "1.0.0"
 dependencies = [
  "craft-cms 0.1.0 (git+https://github.com/webhookstudios/craft-libs?rev=8503f24cb845268f47f97e829491114fe9ad1bfa)",
  "craft-xml 0.1.0 (git+https://github.com/webhookstudios/craft-libs?rev=1546550b0d4b79b8156a1fefaac8b3b317a4aee0)",
@@ -3251,7 +3251,7 @@ dependencies = [
 
 [[package]]
 name = "folio-print"
-version = "0.21.1"
+version = "1.0.0"
 dependencies = [
  "craft-cms 0.1.0 (git+https://github.com/webhookstudios/craft-libs?rev=e2dc681a3)",
  "craft-print",
@@ -3267,7 +3267,7 @@ dependencies = [
 
 [[package]]
 name = "folio-redact"
-version = "0.21.1"
+version = "1.0.0"
 dependencies = [
  "aho-corasick",
  "craft-xml 0.1.0 (git+https://github.com/webhookstudios/craft-libs?rev=1546550b0d4b79b8156a1fefaac8b3b317a4aee0)",
@@ -3291,7 +3291,7 @@ dependencies = [
 
 [[package]]
 name = "folio-render"
-version = "0.21.1"
+version = "1.0.0"
 dependencies = [
  "bytemuck",
  "craft-pdf",
@@ -3316,7 +3316,7 @@ dependencies = [
 
 [[package]]
 name = "folio-sign"
-version = "0.21.1"
+version = "1.0.0"
 dependencies = [
  "aes",
  "aws-lc-rs",
@@ -3356,11 +3356,11 @@ dependencies = [
 
 [[package]]
 name = "folio-testkit"
-version = "0.21.1"
+version = "1.0.0"
 
 [[package]]
 name = "folio-ui-egui"
-version = "0.21.1"
+version = "1.0.0"
 dependencies = [
  "arboard",
  "base64 0.23.1",
@@ -3421,7 +3421,7 @@ dependencies = [
 
 [[package]]
 name = "folio-web"
-version = "0.21.1"
+version = "1.0.0"
 dependencies = [
  "craft-web-api",
  "craft-web-host",
@@ -3436,7 +3436,7 @@ dependencies = [
 
 [[package]]
 name = "folio-xfa"
-version = "0.21.1"
+version = "1.0.0"
 dependencies = [
  "base64 0.23.1",
  "craft-image-codecs",
@@ -3450,7 +3450,7 @@ dependencies = [
 
 [[package]]
 name = "folio-xfdf"
-version = "0.21.1"
+version = "1.0.0"
 dependencies = [
  "base64 0.23.1",
  "craft-csv",
