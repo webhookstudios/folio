@@ -128,7 +128,7 @@ if has deb || has rpm; then
   # nfpm expands env vars in fields like `version` and `arch`, but not in `contents[].src`.
   sed "s|\${STAGE}|$STAGE|g" "$HERE/nfpm.yaml" >"$WORK/nfpm.yaml"
   # The .deb uses Debian's own name (<package>_<version>_<arch>.deb), which the app library expects.
-  if has deb; then (cd "$ROOT" && nfpm package -f "$WORK/nfpm.yaml" -p deb -t "$DIST/folio_${VERSION}$LABEL_SUFFIX_${DEB_ARCH}.deb"); fi
+  if has deb; then (cd "$ROOT" && nfpm package -f "$WORK/nfpm.yaml" -p deb -t "$DIST/folio_${VERSION}${LABEL_SUFFIX}_${DEB_ARCH}.deb"); fi
   if has rpm; then (cd "$ROOT" && nfpm package -f "$WORK/nfpm.yaml" -p rpm -t "$DIST/$BASENAME.rpm"); fi
 fi
 
