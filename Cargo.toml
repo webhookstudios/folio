@@ -5,7 +5,7 @@ exclude = ["vendor"]
 default-members = ["crates/*", "apps/folio", "apps/folio-cli", "xtask"]
 
 [workspace.package]
-version = "1.0.0"
+version = "1.0.1"
 edition = "2024"
 license = "MIT OR Apache-2.0"
 rust-version = "1.95"
@@ -55,41 +55,41 @@ craft-opc = { git = "https://github.com/webhookstudios/craft-libs", version = "0
 craft-mcp-server = { git = "https://github.com/webhookstudios/craft-libs", version = "0.1.0", rev = "fbb2d4b299d87191a79444c6e4e02d69d9325059" }
 craft-jsonrpc = { git = "https://github.com/webhookstudios/craft-libs", version = "0.1.0", rev = "fbb2d4b299d87191a79444c6e4e02d69d9325059" }
 # internal
-folio-geom = { path = "crates/geom", version = "1.0.0" }
-folio-filters = { path = "crates/filters", version = "1.0.0" }
-folio-cos = { path = "crates/cos", version = "1.0.0" }
-folio-crypt = { path = "crates/crypt", version = "1.0.0" }
-folio-organize = { path = "crates/organize", version = "1.0.0" }
-folio-measure = { path = "crates/measure", version = "1.0.0" }
-folio-annot = { path = "crates/annot", version = "1.0.0" }
-folio-audit = { path = "crates/audit", version = "1.0.0" }
-folio-fonts = { path = "crates/fonts", version = "1.0.0" }
-folio-model = { path = "crates/model", version = "1.0.0" }
-folio-content = { path = "crates/content", version = "1.0.0" }
-folio-redact = { path = "crates/redact", version = "1.0.0" }
-folio-print = { path = "crates/print", version = "1.0.0" }
-folio-xfdf = { path = "crates/xfdf", version = "1.0.0" }
-folio-sign = { path = "crates/sign", version = "1.0.0" }
-folio-optimize = { path = "crates/optimize", version = "1.0.0" }
-folio-a11y = { path = "crates/a11y", version = "1.0.0" }
-folio-oracle = { path = "crates/oracle", version = "1.0.0" }
-folio-testkit = { path = "crates/testkit", version = "1.0.0" }
-folio-ocr = { path = "crates/ocr", version = "1.0.0" }
-folio-js = { path = "crates/js", version = "1.0.0" }
-folio-compare = { path = "crates/compare", version = "1.0.0" }
-folio-preflight = { path = "crates/preflight", version = "1.0.0" }
-folio-export = { path = "crates/export", version = "1.0.0" }
-folio-edit = { path = "crates/edit", version = "1.0.0" }
-folio-create = { path = "crates/create", version = "1.0.0" }
-folio-forms = { path = "crates/forms", version = "1.0.0" }
-folio-xfa = { path = "crates/xfa", version = "1.0.0" }
-folio-render = { path = "crates/render", version = "1.0.0" }
-folio-engine = { path = "crates/engine", version = "1.0.0" }
-folio-platform = { path = "crates/platform", version = "1.0.0" }
-folio-ui-egui = { path = "crates/ui-egui", version = "1.0.0" }
-folio-automation = { path = "crates/automation", version = "1.0.0", default-features = false }
+folio-geom = { path = "crates/geom", version = "1.0.1" }
+folio-filters = { path = "crates/filters", version = "1.0.1" }
+folio-cos = { path = "crates/cos", version = "1.0.1" }
+folio-crypt = { path = "crates/crypt", version = "1.0.1" }
+folio-organize = { path = "crates/organize", version = "1.0.1" }
+folio-measure = { path = "crates/measure", version = "1.0.1" }
+folio-annot = { path = "crates/annot", version = "1.0.1" }
+folio-audit = { path = "crates/audit", version = "1.0.1" }
+folio-fonts = { path = "crates/fonts", version = "1.0.1" }
+folio-model = { path = "crates/model", version = "1.0.1" }
+folio-content = { path = "crates/content", version = "1.0.1" }
+folio-redact = { path = "crates/redact", version = "1.0.1" }
+folio-print = { path = "crates/print", version = "1.0.1" }
+folio-xfdf = { path = "crates/xfdf", version = "1.0.1" }
+folio-sign = { path = "crates/sign", version = "1.0.1" }
+folio-optimize = { path = "crates/optimize", version = "1.0.1" }
+folio-a11y = { path = "crates/a11y", version = "1.0.1" }
+folio-oracle = { path = "crates/oracle", version = "1.0.1" }
+folio-testkit = { path = "crates/testkit", version = "1.0.1" }
+folio-ocr = { path = "crates/ocr", version = "1.0.1" }
+folio-js = { path = "crates/js", version = "1.0.1" }
+folio-compare = { path = "crates/compare", version = "1.0.1" }
+folio-preflight = { path = "crates/preflight", version = "1.0.1" }
+folio-export = { path = "crates/export", version = "1.0.1" }
+folio-edit = { path = "crates/edit", version = "1.0.1" }
+folio-create = { path = "crates/create", version = "1.0.1" }
+folio-forms = { path = "crates/forms", version = "1.0.1" }
+folio-xfa = { path = "crates/xfa", version = "1.0.1" }
+folio-render = { path = "crates/render", version = "1.0.1" }
+folio-engine = { path = "crates/engine", version = "1.0.1" }
+folio-platform = { path = "crates/platform", version = "1.0.1" }
+folio-ui-egui = { path = "crates/ui-egui", version = "1.0.1" }
+folio-automation = { path = "crates/automation", version = "1.0.1", default-features = false }
 craft-prc = { git = "https://github.com/webhookstudios/craft-libs", version = "0.1.0", rev = "e2dc681a3" }
-folio-prc-render = { path = "crates/prc-render", version = "1.0.0" }
+folio-prc-render = { path = "crates/prc-render", version = "1.0.1" }
 
 # pdf
 hayro = "0.7.1"
