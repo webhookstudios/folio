@@ -131,7 +131,7 @@ fn radio_button(doc: &folio_cos::Document, f: &folio_forms::Field, datum: Option
 
 /// Take the XFA out of `doc` and note what went with it: the packets, data no field showed,
 /// buttons that did nothing but run scripts, and fields whose value differs from the form's
-/// data (data PdfCraft could not read into them, now lost).
+/// data (data Folio could not read into them, now lost).
 pub(crate) fn strip_xfa(doc: &mut folio_cos::Document, cx: &mut EditCtx) -> Result<(), EditError> {
     let fields = folio_forms::fields(doc);
     let data = xfa_field_data(doc);
@@ -160,7 +160,7 @@ pub(crate) fn strip_xfa(doc: &mut folio_cos::Document, cx: &mut EditCtx) -> Resu
     cx.xfa_removed.extend(r.notes());
     if differ > 0 {
         cx.xfa_removed.push(format!(
-            "{differ} field(s) held a value other than the form's XFA data (data PdfCraft could not read into them); the data's version is gone"
+            "{differ} field(s) held a value other than the form's XFA data (data Folio could not read into them); the data's version is gone"
         ));
     }
     Ok(())
