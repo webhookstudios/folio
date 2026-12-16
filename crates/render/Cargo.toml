@@ -15,7 +15,7 @@ folio-fonts = { workspace = true }
 folio-geom = { workspace = true }
 craft-pdf = { workspace = true, features = ["raster"] }
 # Picks the face of an installed font collection (the version folio-fonts already uses).
-skrifa = "0.44"
+skrifa = "0.47"
 lopdf = { workspace = true }
 kurbo = { workspace = true }
 thiserror = { workspace = true }
